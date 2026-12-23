@@ -1063,6 +1063,21 @@ export default function BookingClient({ doctorId }: BookingClientProps) {
             )}
           </dl>
 
+          {createdAppointment.currency.toUpperCase() !== "BDT" && (
+            <div
+              role="alert"
+              className="mt-5 flex items-start gap-2 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-red-700"
+            >
+              <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                This appointment uses{" "}
+                <strong>{createdAppointment.currency.toUpperCase()}</strong> and
+                cannot be paid with SSLCommerz. Please cancel it from your
+                Patient Dashboard and rebook using a <strong>BDT</strong> slot.
+              </span>
+            </div>
+          )}
+
           {paymentError && (
             <div
               role="alert"
@@ -1085,9 +1100,18 @@ export default function BookingClient({ doctorId }: BookingClientProps) {
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
-              disabled={isInitiatingPayment}
+              disabled={
+                isInitiatingPayment ||
+                createdAppointment.currency.toUpperCase() !== "BDT"
+              }
               onClick={() => {
                 if (isInitiatingPayment) return;
+                if (createdAppointment.currency.toUpperCase() !== "BDT") {
+                  setPaymentError(
+                    `This appointment uses ${createdAppointment.currency.toUpperCase()} and cannot be paid with SSLCommerz. Please cancel it and rebook using a BDT slot.`,
+                  );
+                  return;
+                }
                 setIsInitiatingPayment(true);
                 setPaymentError(null);
                 void initiateSslcommerzPaymentRequest(
@@ -1102,7 +1126,7 @@ export default function BookingClient({ doctorId }: BookingClientProps) {
                   window.location.assign(result.data.gatewayUrl);
                 });
               }}
-              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[14px] font-bold text-white transition-colors hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70"
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[14px] font-bold text-white transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isInitiatingPayment && (
                 <Loader2 size={15} className="animate-spin" aria-hidden="true" />

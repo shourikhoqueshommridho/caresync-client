@@ -25,7 +25,6 @@ import {
 } from "@/lib/booking";
 import {
   formatConsultationFee,
-  SUPPORTED_CURRENCIES,
   type SupportedCurrency,
 } from "@/lib/doctor-directory";
 import {
@@ -302,7 +301,7 @@ export default function OperatorSlotsSection() {
   const [timezone, setTimezone] = useState(() => getDefaultTimezone());
   const [modes, setModes] = useState<ConsultationMode[]>(["video"]);
   const [feeInput, setFeeInput] = useState("50");
-  const [currency, setCurrency] = useState<SupportedCurrency>("USD");
+  const [currency, setCurrency] = useState<SupportedCurrency>("BDT");
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
@@ -631,17 +630,12 @@ export default function OperatorSlotsSection() {
               </label>
               <select
                 id="slot-currency"
-                value={currency}
-                onChange={(e) =>
-                  setCurrency(e.target.value as SupportedCurrency)
-                }
-                className="min-h-[40px] w-full rounded-xl border border-[#d6e0f0] bg-white px-3 text-[12.5px] font-semibold text-navy outline-none focus:border-primary"
+                value="BDT"
+                onChange={() => setCurrency("BDT")}
+                disabled
+                className="min-h-[40px] w-full cursor-not-allowed rounded-xl border border-[#d6e0f0] bg-[#f4f7fc] px-3 text-[12.5px] font-semibold text-navy outline-none"
               >
-                {SUPPORTED_CURRENCIES.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
+                <option value="BDT">BDT (SSLCommerz)</option>
               </select>
             </div>
           </div>

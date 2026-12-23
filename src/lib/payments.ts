@@ -124,6 +124,20 @@ export async function initiateSslcommerzPaymentRequest(
       };
     }
 
+    if (
+      !body.data.payment ||
+      !Number.isSafeInteger(body.data.payment.amountMinorUnits) ||
+      body.data.payment.amountMinorUnits <= 0 ||
+      body.data.payment.currency.toUpperCase() !== "BDT"
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_PAYMENT_AMOUNT",
+        message: "Received an invalid payment amount or currency from the server.",
+      };
+    }
+
     if (!isSafeGatewayRedirectUrl(body.data.gatewayUrl)) {
       return {
         ok: false,

@@ -496,38 +496,47 @@ export default function PatientAppointmentsSection({
                       )}
                     </button>
 
-                    {cancellable && !isConfirming && (
-                      <button
-                        type="button"
-                        disabled={payingId === appt.id}
-                        onClick={() => {
-                          if (payingId) return;
-                          setPayingId(appt.id);
-                          setToast(null);
-                          void initiateSslcommerzPaymentRequest(
-                            fetchWithAuth,
-                            appt.id,
-                          ).then((result) => {
-                            if (!result.ok) {
-                              setPayingId(null);
-                              setToast({ type: "error", message: result.message });
+                    {cancellable &&
+                      !isConfirming &&
+                      appt.currency.toUpperCase() === "BDT" && (
+                        <button
+                          type="button"
+                          disabled={payingId === appt.id}
+                          onClick={() => {
+                            if (payingId) return;
+                            if (appt.currency.toUpperCase() !== "BDT") {
+                              setToast({
+                                type: "error",
+                                message: `This appointment uses ${appt.currency} and cannot be paid with SSLCommerz. Please cancel it and rebook using a BDT slot.`,
+                              });
                               return;
                             }
-                            window.location.assign(result.data.gatewayUrl);
-                          });
-                        }}
-                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg bg-primary px-3 text-[11.5px] font-bold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70"
-                      >
-                        {payingId === appt.id && (
-                          <Loader2
-                            size={12}
-                            className="animate-spin"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {payingId === appt.id ? "Redirecting…" : "Pay Now"}
-                      </button>
-                    )}
+                            setPayingId(appt.id);
+                            setToast(null);
+                            void initiateSslcommerzPaymentRequest(
+                              fetchWithAuth,
+                              appt.id,
+                            ).then((result) => {
+                              if (!result.ok) {
+                                setPayingId(null);
+                                setToast({ type: "error", message: result.message });
+                                return;
+                              }
+                              window.location.assign(result.data.gatewayUrl);
+                            });
+                          }}
+                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg bg-primary px-3 text-[11.5px] font-bold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70"
+                        >
+                          {payingId === appt.id && (
+                            <Loader2
+                              size={12}
+                              className="animate-spin"
+                              aria-hidden="true"
+                            />
+                          )}
+                          {payingId === appt.id ? "Redirecting…" : "Pay Now"}
+                        </button>
+                      )}
 
                     {cancellable && !isConfirming && (
                       <button
@@ -541,6 +550,27 @@ export default function PatientAppointmentsSection({
                     )}
                   </div>
                 </div>
+
+                {cancellable &&
+                  !isConfirming &&
+                  appt.currency.toUpperCase() !== "BDT" && (
+                    <div
+                      role="alert"
+                      className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] font-medium text-amber-900"
+                    >
+                      <AlertCircle
+                        size={14}
+                        className="mt-0.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        This appointment uses{" "}
+                        <strong>{appt.currency.toUpperCase()}</strong> and cannot
+                        be paid via SSLCommerz. Please cancel it and rebook using
+                        a <strong>BDT</strong> slot.
+                      </span>
+                    </div>
+                  )}
 
                 {isConfirming && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[12px] text-red-800">
