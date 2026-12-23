@@ -9,8 +9,6 @@ const quickLinks = [
   { label: "Clinics & Departments", href: routes.departments },
   { label: "About Us", href: routes.about },
   { label: "Contact Us", href: routes.contact },
-  { label: "Privacy Policy", href: routes.privacy },
-  { label: "Terms of Service", href: routes.terms },
 ];
 
 const socials = [
