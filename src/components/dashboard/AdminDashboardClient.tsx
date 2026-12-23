@@ -37,6 +37,7 @@ import AdminDepartmentsSection from "./AdminDepartmentsSection";
 import AdminTransactionsSection from "./AdminTransactionsSection";
 import AdminUsersSection from "./AdminUsersSection";
 import DashboardShell, { type DashboardNavItem } from "./DashboardShell";
+import OperatorProfileAvatarSection from "./OperatorProfileAvatarSection";
 
 type AdminSection =
   | "overview"
@@ -938,6 +939,13 @@ export default function AdminDashboardClient() {
           <p className="mt-1 text-[13px] text-slate-ink">
             Verified account details loaded from your live CareSync authentication session.
           </p>
+          <div className="mt-5">
+            <OperatorProfileAvatarSection
+              isApproved
+              fallbackClassName="bg-primary text-white text-[28px] font-extrabold"
+              uploadButtonClassName="bg-primary hover:bg-blue-800"
+            />
+          </div>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-[#e3eaf6] bg-[#f8faff] p-4">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-ink">Full Name</dt>
