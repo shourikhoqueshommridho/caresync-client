@@ -23,6 +23,7 @@ export const routes = {
   howItWorks: "/how-it-works",
   impact: "/#impact",
   testimonials: "/#testimonials",
+  about: "/about",
   contact: "/contact",
   privacy: "/privacy-policy",
   terms: "/terms-of-service",
