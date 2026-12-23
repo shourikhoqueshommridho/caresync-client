@@ -1,36 +1,217 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CareSync — Next-Gen Telehealth & Specialist Care Booking Platform
 
-## Getting Started
+CareSync is a full-stack telehealth and specialist care booking web application built with Next.js App Router, React, TypeScript, and Tailwind CSS. It connects patients with verified medical specialists through searchable directories, department browsing, slot-based appointment booking, SSLCommerz checkout, role-based dashboards (Patient, Operator/Doctor, and Admin), and a Gemini-powered AI Health Assistant.
 
-First, run the development server:
+## Live Demo
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+| Resource | URL | Status |
+| --- | --- | --- |
+| **Client Deployment** | https://caresync-client-xi.vercel.app | Current production client configured with backend proxy |
+| **Backend API** | https://caresync-server-beryl.vercel.app | Current production API base URL |
+| **Backend Health Endpoint** | https://caresync-server-beryl.vercel.app/api/health | Public API health check |
+| **Assignment Submission URL** | https://caresync-health.vercel.app | Provided separately; deployment alignment verification pending |
+
+> **Note:** `https://caresync-client-xi.vercel.app` and `https://caresync-health.vercel.app` are different URLs. Confirm in Vercel whether `caresync-health.vercel.app` is aliased to the same deployment before final submission.
+
+## Repository Links
+
+- **Frontend (`caresync-client`):** https://github.com/shourikhoqueshommridho/caresync-client
+- **Backend (`caresync-server`):** https://github.com/shourikhoqueshommridho/caresync-server
+
+## Project Overview
+
+CareSync streamlines specialist discovery and telehealth consultation scheduling across three account roles:
+
+- **Patients** browse verified doctors and departments, book available time slots, complete checkout via SSLCommerz (`BDT`), manage appointments, inspect payment history, and upload a profile picture.
+- **Operators / Doctors** manage their public profile, department assignment, consultation schedule slots, patient consultation queue (`CONFIRMED → IN_PROGRESS → COMPLETED`), and earnings analytics once approved by an Admin.
+- **Administrators** oversee platform statistics, approve or reject operator accounts, manage users (search, filter, paginate, activate/deactivate, update roles), manage departments, audit verified transactions, and upload their own profile picture.
+
+## Key Features
+
+### Implemented Features
+- **Responsive Homepage & Navigation:** CareSync header with `Home`, `Find Specialists`, `Clinics & Departments`, `How It Works`, and `AI Health Assistant`, authenticated user menu with avatar and role badge, mobile drawer navigation, and footer with healthcare disclaimer.
+- **Specialist Directory (`/find-specialists`):** Live search, department filtering, location and condition filtering, consultation fee range filters, sorting, server-side pagination, and specialist profile links (`/doctors/[id]`).
+- **Clinics & Departments (`/departments`, `/departments/[slug]`):** Dynamic department listing backed by the backend API with department-specific specialist views.
+- **Appointment Booking (`/book-appointment/[doctorId]`):** Slot selection from real operator schedules, consultation mode display, reservation flow, and handoff to SSLCommerz payment initiation.
+- **Authentication & Session Management (`/login`, `/register`, `/auth/callback`):** Email/password registration (Patient or Operator with department selection), email/password login, Google OAuth callback support, access-token refresh session restoration, and logout.
+- **Patient Dashboard (`/patient/dashboard`):** Live overview, upcoming and past appointments with cancellation support, payment history table, and profile picture upload (ImgBB).
+- **Operator Dashboard (`/operator/dashboard`, `/operator/pending-approval`):** Approval-gated dashboard with schedule slot CRUD (create, edit, deactivate), patient queue status transitions, operator analytics & earnings, department assignment, and profile picture upload.
+- **Admin Dashboard (`/admin/dashboard`):** Live platform overview metrics, Operator Approvals workflow (Pending / Approved / Rejected with confirmation modal), User Management (search, role/status filters, pagination, status/role updates with self/last-admin guards), Department Management, Transactions audit table (`ALL`, `BDT`, `USD`, `EUR`, `GBP` filters with verified `PAID` revenue summary), and Admin Profile picture upload.
+- **Shared Profile Picture Upload:** Reusable `OperatorProfileAvatarSection` used by Patient, Operator, and Admin profiles with JPG/JPEG/PNG/WebP validation (max 5 MB), local preview, ImgBB upload, retry-save support, and immediate `AuthProvider` synchronization across the Profile view, Dashboard header, and Navbar.
+- **SSLCommerz Payment Flow (`/payment/result`):** Initiates checkout through the backend in `BDT`, redirects to SSLCommerz, restores the authenticated session after callback, and displays verified payment status.
+- **AI Health Assistant (`/ai-health-assistant`):** Interactive chat UI backed by the server-side Gemini integration with emergency symptom screening, rate-limit handling, and medical disclaimers (session-only; conversations are not stored in MongoDB).
+
+### Partial or Not Yet Implemented
+- **About Us (`/about`):** Route is not yet implemented.
+- **Contact (`/contact`):** Currently renders a placeholder notice stating contact details are not configured.
+- **Medical Records & Prescriptions:** Patient dashboard shows an empty notice (`No records API available yet`); Operator prescription creation and downloadable consultation notes are not implemented.
+- **Avatar Removal Button:** The backend supports clearing `profileImage` (`avatarUrl: ""`), but the shared avatar UI does not currently expose a Remove Picture button.
+- **Saved Specialists / Wishlist:** Heart toggle on specialist cards works in React component state only and does not persist across page reloads.
+- **Footer Social Links:** Icons render with `"Social links coming soon"` placeholder text.
+- **Optional Enhancements Not Implemented:** Persistent theme toggle and downloadable PDF payment invoices/receipts.
+
+## User Roles
+
+| Role | Access Scope | Main Capabilities |
+| --- | --- | --- |
+| **PATIENT** | `/patient/dashboard`, booking & payment routes | Browse specialists, book/cancel eligible appointments, pay via SSLCommerz, view payment history, upload avatar |
+| **OPERATOR** | `/operator/dashboard`, `/operator/pending-approval` | Manage profile, department, schedule slots, patient queue transitions, and analytics (requires `APPROVED` status) |
+| **ADMIN** | `/admin/dashboard` | Manage operator approvals, users (role/status), departments, transaction audits, overview metrics, and own avatar |
+
+## Demo Login Credentials
+
+These credentials are provided for evaluator/demo access. Password placeholders remain in place until dedicated temporary demo passwords are configured:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| **Admin** | `shourikshommridho@gmail.com` | `[Temporary demo password]` |
+| **Operator / Doctor** | `azharulh506@gmail.com` | `[Temporary demo password]` |
+| **Patient** | `azharulh506@gmail.com` | `[Temporary demo password]` |
+
+> No real account passwords or secrets are committed in this repository. Replace the placeholders with dedicated temporary demo passwords and verify that each account has the expected role and approval status before sharing with evaluators.
+
+## Technology Stack
+
+Versions verified from `caresync-client/package.json`:
+
+| Category | Technology | Version |
+| --- | --- | --- |
+| Framework | Next.js (App Router) | `16.5.3` |
+| UI Library | React / React DOM | `19.3.1` |
+| Language | TypeScript | `^5` |
+| Styling | Tailwind CSS / `@tailwindcss/turbopack` | `4.3.3` |
+| Icons | `lucide-react` | `^1.94.0` |
+| Compiler | `babel-plugin-react-compiler` | `1.0.0` |
+| Linting | ESLint / `eslint-config-next` | `^10` / `16.5.3` |
+
+## Screenshots & Visual Assets
+
+Dedicated application dashboard screenshots are not yet committed to the repository. The `public/images/` directory currently contains real static UI artwork used across the app, including `public/images/hero-doctor.png`, `public/images/hospital.png`, `public/images/clinic-central-medical.jpg`, `public/images/clinic-diagnostic-pavilion.jpg`, `public/images/clinic-family-wellness.jpg`, `public/images/clinic-specialty-hub.jpg`, and specialist portraits `public/images/doctor-1.png` through `public/images/doctor-8.png`.
+
+## Installation & Local Setup
+
+Use PowerShell on Windows:
+
+```powershell
+# 1. Clone the repository
+git clone https://github.com/shourikhoqueshommridho/caresync-client.git
+
+# 2. Navigate to the client directory
+cd caresync-client
+
+# 3. Install dependencies
+npm install
+
+# 4. Create a local environment file (.env.local)
+New-Item -Path .env.local -ItemType File -Force
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Add the environment variables listed in the next section to `.env.local`, then run:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+# Start local development server
+npm run dev
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Run ESLint
+npm run lint
 
-## Learn More
+# Run strict TypeScript check (no emit)
+npx tsc --noEmit --incremental false
 
-To learn more about Next.js, take a look at the following resources:
+# Build for production
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open `http://localhost:3000` in your browser once `npm run dev` starts.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Environment Variables
 
-## Deploy on Vercel
+Configure these in `.env.local` for local development and in Vercel Project Settings for production. **Never commit `.env*` files or place private secrets in `NEXT_PUBLIC_*` variables**, because `NEXT_PUBLIC_*` values are bundled and exposed to the browser.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Variable Name | Exposure | Required | Purpose |
+| --- | --- | --- | --- |
+| `API_PROXY_TARGET` | Server-side (Next.js config) | Optional | Target backend origin for `/api/:path*` rewrites in `next.config.ts`. Defaults to `https://caresync-server-beryl.vercel.app`. |
+| `NEXT_PUBLIC_API_URL` | Public (browser) | Optional | Optional explicit API base URL read in `src/lib/auth.ts`. Leave empty to use same-origin `/api/*` proxy rewrites. |
+| `NEXT_PUBLIC_IMGBB_API_KEY` | Public (browser) | Required for avatar uploads | ImgBB API key used directly by `src/lib/profile.ts` for Patient, Operator, and Admin profile picture uploads. |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## API Integration
+
+`next.config.ts` configures a same-origin rewrite proxy:
+
+```ts
+source: "/api/:path*"
+destination: `${API_PROXY_TARGET}/api/:path*`
+```
+
+When `NEXT_PUBLIC_API_URL` is omitted, client requests call relative `/api/*` paths, which Next.js forwards to `API_PROXY_TARGET` (defaulting to `https://caresync-server-beryl.vercel.app`). This keeps browser requests same-origin and simplifies cookie-based refresh session handling.
+
+## Authentication & Security
+
+- `AuthProvider` (`src/components/auth/AuthProvider.tsx`) manages authenticated user state, in-memory access tokens, session refresh via `/api/auth/refresh`, and profile synchronization via `/api/auth/me`.
+- Authenticated requests attach Bearer tokens via `fetchWithAuth` and retry once after token refresh on `401`.
+- Role-aware navigation routes users to `/patient/dashboard`, `/operator/dashboard` (or `/operator/pending-approval`), or `/admin/dashboard`.
+- Destructive or sensitive dashboard actions use custom React confirmation modals instead of native browser `alert()`, `confirm()`, or `prompt()` dialogs.
+- External avatar URLs are validated with `isSafeHttpUrl()` (`http:`/`https:`, max 500 chars) before rendering or saving.
+
+## Payment Integration
+
+- Appointment checkout initiates SSLCommerz payment sessions through the CareSync backend (`POST /api/payments/sslcommerz/initiate`) with `BDT` currency enforcement on the server.
+- After completing, failing, or cancelling payment at the gateway, users return to `/payment/result`.
+- The payment result page restores the user's authentication session and queries the backend for the verified payment status rather than trusting URL query parameters alone.
+- Live end-to-end SSLCommerz sandbox execution should be verified manually in the target deployment before final grading.
+
+## AI Health Assistant
+
+- The `/ai-health-assistant` page provides a multi-turn chat interface connected to `POST /api/ai-health-assistant`.
+- The backend forwards non-emergency prompts to Google Gemini server-side using `GEMINI_API_KEY`, handles timeouts and rate limits (`429`), and screens for urgent symptoms before invoking the model.
+- Responses display a prominent medical disclaimer stating that the assistant provides general health education only and does not diagnose, prescribe, or replace professional medical care.
+
+## Available Scripts
+
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `dev` | `npm run dev` | Starts the Next.js development server (`next dev`) |
+| `build` | `npm run build` | Builds the production application (`next build`) |
+| `start` | `npm run start` | Runs the compiled production server (`next start`) |
+| `lint` | `npm run lint` | Runs ESLint (`eslint`) |
+
+## Project Structure
+
+```text
+caresync-client/
+├── public/
+│   └── images/                  # Static clinic, hero, and specialist artwork
+├── src/
+│   ├── app/                     # Next.js App Router pages
+│   │   ├── admin/               # Admin dashboard route
+│   │   ├── ai-health-assistant/ # AI Health Assistant page & components
+│   │   ├── auth/callback/       # Google OAuth callback handler
+│   │   ├── book-appointment/    # [doctorId] booking & checkout flow
+│   │   ├── contact/             # Contact route (placeholder notice)
+│   │   ├── departments/         # Clinics & Departments pages
+│   │   ├── doctors/             # [id] specialist detail page
+│   │   ├── find-specialists/    # Searchable/filterable specialist directory
+│   │   ├── how-it-works/        # Platform workflow guide
+│   │   ├── login/               # Login page
+│   │   ├── operator/            # Operator dashboard & pending-approval pages
+│   │   ├── patient/             # Patient dashboard page
+│   │   ├── payment/result/      # Post-SSLCommerz payment status & session restore
+│   │   ├── privacy-policy/      # Privacy Policy page
+│   │   ├── register/            # Patient/Operator registration page
+│   │   └── terms-of-service/    # Terms of Service page
+│   ├── components/
+│   │   ├── auth/                # AuthProvider & protected session logic
+│   │   ├── dashboard/           # Patient, Operator, and Admin dashboard modules
+│   │   ├── Footer.tsx
+│   │   ├── Navbar.tsx
+│   │   └── UserAvatar.tsx       # Safe avatar rendering with URL-tracked fallback
+│   └── lib/                     # Typed API helpers (auth, admin, profile, payments, routes)
+├── next.config.ts               # Rewrites /api/* proxy & Turbopack/React Compiler config
+└── package.json
+```
+
+## Important Notes
+
+- Node.js and npm must be installed locally to run `lint`, `tsc`, and `build`; live deployment checks and production smoke tests should be completed after pushing changes to `origin/main`.
+- Ensure `NEXT_PUBLIC_IMGBB_API_KEY` is configured in Vercel if you want profile picture uploads to succeed in production.
+- Replace the demo credential placeholders in this README with verified evaluator accounts before submitting.
