@@ -22,12 +22,20 @@ import {
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   approveOperatorRequest,
+  listAdminDepartmentsRequest,
+  listAdminPaymentsRequest,
+  listAdminUsersRequest,
   listOperatorsRequest,
   rejectOperatorRequest,
+  type AdminPaymentRecord,
+  type AdminRevenueByCurrency,
   type PaginationMeta,
 } from "@/lib/admin";
 import type { OperatorApprovalStatus, SafeUser } from "@/lib/auth";
+import { formatConsultationFee } from "@/lib/doctor-directory";
 import AdminDepartmentsSection from "./AdminDepartmentsSection";
+import AdminTransactionsSection from "./AdminTransactionsSection";
+import AdminUsersSection from "./AdminUsersSection";
 import DashboardShell, { type DashboardNavItem } from "./DashboardShell";
 
 type AdminSection =
@@ -147,6 +155,10 @@ export default function AdminDashboardClient() {
     REJECTED: null,
   });
   const [pendingPreview, setPendingPreview] = useState<SafeUser[]>([]);
+  const [totalUsersCount, setTotalUsersCount] = useState<number | null>(null);
+  const [departmentsCount, setDepartmentsCount] = useState<number | null>(null);
+  const [revenueByCurrency, setRevenueByCurrency] = useState<AdminRevenueByCurrency[]>([]);
+  const [recentTransactions, setRecentTransactions] = useState<AdminPaymentRecord[]>([]);
   const [isLoadingOverview, setIsLoadingOverview] = useState(true);
 
   // Actions & notifications
@@ -180,7 +192,14 @@ export default function AdminDashboardClient() {
   const loadCountsAndPreview = useCallback(async (): Promise<void> => {
     setIsLoadingOverview(true);
     try {
-      const [pendingResult, approvedResult, rejectedResult] = await Promise.all([
+      const [
+        pendingResult,
+        approvedResult,
+        rejectedResult,
+        usersResult,
+        departmentsResult,
+        paymentsResult,
+      ] = await Promise.all([
         listOperatorsRequest(fetchWithAuth, {
           status: "PENDING",
           page: 1,
@@ -196,6 +215,13 @@ export default function AdminDashboardClient() {
           page: 1,
           limit: 1,
         }),
+        listAdminUsersRequest(fetchWithAuth, { page: 1, limit: 1 }),
+        listAdminDepartmentsRequest(fetchWithAuth, {
+          page: 1,
+          limit: 1,
+          includeInactive: true,
+        }),
+        listAdminPaymentsRequest(fetchWithAuth, { page: 1, limit: 5 }),
       ]);
 
       setStatusCounts({
@@ -203,6 +229,14 @@ export default function AdminDashboardClient() {
         APPROVED: approvedResult.ok ? approvedResult.data.pagination.total : null,
         REJECTED: rejectedResult.ok ? rejectedResult.data.pagination.total : null,
       });
+      setTotalUsersCount(usersResult.ok ? usersResult.data.pagination.total : null);
+      setDepartmentsCount(
+        departmentsResult.ok ? departmentsResult.data.pagination.total : null,
+      );
+      setRevenueByCurrency(
+        paymentsResult.ok ? paymentsResult.data.revenueByCurrency : [],
+      );
+      setRecentTransactions(paymentsResult.ok ? paymentsResult.data.payments : []);
 
       if (pendingResult.ok) {
         setPendingPreview(pendingResult.data.operators);
@@ -359,8 +393,8 @@ export default function AdminDashboardClient() {
         <ShieldCheck size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
         <p>
           <strong className="font-bold">Authenticated Admin session:</strong>{" "}
-          Operator Approvals and Department Management are connected live to the backend database.
-          User Management and Payment APIs remain pending until connected.
+          Operator Approvals, User Management, Department Management, and Platform Transactions
+          are connected live to the backend database.
         </p>
       </div>
 
@@ -404,15 +438,46 @@ export default function AdminDashboardClient() {
         <div className="space-y-6">
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              { label: "Total Users", value: "—", hint: "Awaiting /api/admin/users", icon: Users },
+              {
+                label: "Total Users",
+                value: isLoadingOverview
+                  ? "…"
+                  : totalUsersCount === null
+                    ? "—"
+                    : String(totalUsersCount),
+                hint: "Live from /api/admin/users",
+                icon: Users,
+              },
               {
                 label: "Pending Operators",
                 value: isLoadingOverview ? "…" : pendingCountLabel,
                 hint: "Live from /api/admin/operators",
                 icon: UserCheck,
               },
-              { label: "Departments", value: "—", hint: "Awaiting /api/departments", icon: Building2 },
-              { label: "Platform Revenue", value: "—", hint: "Awaiting payments API", icon: CreditCard },
+              {
+                label: "Departments",
+                value: isLoadingOverview
+                  ? "…"
+                  : departmentsCount === null
+                    ? "—"
+                    : String(departmentsCount),
+                hint: "Live from /api/admin/departments",
+                icon: Building2,
+              },
+              {
+                label: "Platform Revenue",
+                value: isLoadingOverview
+                  ? "…"
+                  : revenueByCurrency.length === 0
+                    ? formatConsultationFee(0, "BDT")
+                    : revenueByCurrency
+                        .map((row) =>
+                          formatConsultationFee(row.totalMinorUnits, row.currency),
+                        )
+                        .join(" · "),
+                hint: "Verified PAID transactions only",
+                icon: CreditCard,
+              },
             ].map(({ label, value, hint, icon: Icon }) => (
               <div
                 key={label}
@@ -516,13 +581,46 @@ export default function AdminDashboardClient() {
                   View all
                 </button>
               </div>
-              <div className="mt-5 rounded-xl border border-dashed border-[#cfdcf2] bg-[#f8faff] px-5 py-10 text-center">
-                <CreditCard size={28} className="mx-auto text-[#7c94bd]" aria-hidden="true" />
-                <p className="mt-3 text-[14px] font-bold text-navy">No transactions loaded</p>
-                <p className="mt-1 text-[12px] text-slate-ink">
-                  Waiting for backend payment &amp; transaction APIs.
-                </p>
-              </div>
+              {isLoadingOverview ? (
+                <div className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#cfdcf2] bg-[#f8faff] px-5 py-10 text-[13px] font-medium text-slate-ink">
+                  <Loader2 size={18} className="animate-spin text-primary" aria-hidden="true" />
+                  Loading recent transactions…
+                </div>
+              ) : recentTransactions.length === 0 ? (
+                <div className="mt-5 rounded-xl border border-dashed border-[#cfdcf2] bg-[#f8faff] px-5 py-10 text-center">
+                  <CreditCard size={28} className="mx-auto text-[#7c94bd]" aria-hidden="true" />
+                  <p className="mt-3 text-[14px] font-bold text-navy">No transactions yet</p>
+                  <p className="mt-1 text-[12px] text-slate-ink">
+                    Verified and attempted payments will appear here.
+                  </p>
+                </div>
+              ) : (
+                <ul className="mt-4 divide-y divide-[#edf2fb]">
+                  {recentTransactions.map((payment) => (
+                    <li
+                      key={payment.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-bold text-navy">
+                          {payment.patientName ?? "Patient"}
+                        </p>
+                        <p className="truncate font-mono text-[11px] text-slate-ink">
+                          {payment.providerReference ?? payment.id}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[13px] font-extrabold text-navy">
+                          {formatConsultationFee(payment.amountMinorUnits, payment.currency)}
+                        </p>
+                        <p className="text-[11px] font-semibold text-slate-ink">
+                          {payment.status} · {formatDate(payment.verifiedAt ?? payment.createdAt)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           </div>
         </div>
@@ -818,16 +916,12 @@ export default function AdminDashboardClient() {
       )}
 
       {section === "users" && (
-        <section className="rounded-2xl border border-[#e3eaf6] bg-white p-6">
-          <h2 className="text-[17px] font-extrabold text-navy">User Management</h2>
-          <p className="mt-1 text-[13px] text-slate-ink">
-            Search, inspect, and activate/deactivate accounts once `/api/admin/users` is implemented.
-          </p>
-          <div className="mt-5 rounded-xl border border-dashed border-[#cfdcf2] bg-[#f8faff] px-5 py-12 text-center">
-            <Users size={30} className="mx-auto text-[#7c94bd]" aria-hidden="true" />
-            <p className="mt-3 text-[14px] font-bold text-navy">Admin users API pending</p>
-          </div>
-        </section>
+        <AdminUsersSection
+          currentAdminId={user?.id}
+          fetchWithAuth={fetchWithAuth}
+          onNotice={setNotice}
+          onDataChanged={() => setReloadTick((prev) => prev + 1)}
+        />
       )}
 
       {section === "departments" && (
@@ -835,16 +929,7 @@ export default function AdminDashboardClient() {
       )}
 
       {section === "transactions" && (
-        <section className="rounded-2xl border border-[#e3eaf6] bg-white p-6">
-          <h2 className="text-[17px] font-extrabold text-navy">Transactions &amp; Payments</h2>
-          <p className="mt-1 text-[13px] text-slate-ink">
-            Payment gateway records and reconciliation will appear here once Stripe/SSLCommerz is integrated.
-          </p>
-          <div className="mt-5 rounded-xl border border-dashed border-[#cfdcf2] bg-[#f8faff] px-5 py-12 text-center">
-            <CreditCard size={30} className="mx-auto text-[#7c94bd]" aria-hidden="true" />
-            <p className="mt-3 text-[14px] font-bold text-navy">Payment API pending</p>
-          </div>
-        </section>
+        <AdminTransactionsSection fetchWithAuth={fetchWithAuth} />
       )}
 
       {section === "profile" && (

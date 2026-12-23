@@ -4,6 +4,7 @@ import type {
   OperatorApprovalStatus,
   SafeUser,
 } from "./auth";
+import type { SupportedCurrency } from "./doctor-directory";
 
 export interface OperatorListQuery {
   page?: number;
@@ -397,6 +398,250 @@ export async function deactivateAdminDepartmentRequest(
       status: 0,
       message:
         "Could not reach the CareSync server. Please check your connection and try again.",
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin User Management API                                                  */
+/* -------------------------------------------------------------------------- */
+
+export interface AdminUserListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  role?: "PATIENT" | "OPERATOR" | "ADMIN";
+  isActive?: boolean;
+}
+
+export interface AdminUserListResponseData {
+  users: SafeUser[];
+  pagination: PaginationMeta;
+}
+
+export interface AdminUserMutationResponseData {
+  user: SafeUser;
+}
+
+export async function listAdminUsersRequest(
+  fetchWithAuth: AuthFetchFn,
+  query: AdminUserListQuery = {},
+): Promise<AdminApiResult<AdminUserListResponseData>> {
+  try {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.search !== undefined && query.search.trim().length > 0) {
+      params.set("search", query.search.trim());
+    }
+    if (query.role !== undefined) params.set("role", query.role);
+    if (query.isActive !== undefined) params.set("isActive", String(query.isActive));
+
+    const qs = params.toString();
+    const response = await fetchWithAuth(
+      `/api/admin/users${qs.length > 0 ? `?${qs}` : ""}`,
+      { method: "GET" },
+    );
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<AdminUserListResponseData> | ApiErrorResponse
+    >(response);
+
+    if (!response.ok || !body || !body.success || !body.data || !Array.isArray(body.data.users)) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : getFallbackErrorMessage(response.status, "load users"),
+      };
+    }
+
+    return { ok: true, message: body.message, data: body.data };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      message: "Could not reach the CareSync server. Please check your connection and try again.",
+    };
+  }
+}
+
+export async function updateAdminUserStatusRequest(
+  fetchWithAuth: AuthFetchFn,
+  userId: string,
+  isActive: boolean,
+): Promise<AdminApiResult<AdminUserMutationResponseData>> {
+  try {
+    const encodedId = encodeURIComponent(userId);
+    const response = await fetchWithAuth(`/api/admin/users/${encodedId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive }),
+    });
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<AdminUserMutationResponseData> | ApiErrorResponse
+    >(response);
+
+    if (!response.ok || !body || !body.success || !body.data?.user?.id) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : getFallbackErrorMessage(response.status, "update user status"),
+      };
+    }
+
+    return { ok: true, message: body.message, data: body.data };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      message: "Could not reach the CareSync server. Please check your connection and try again.",
+    };
+  }
+}
+
+export async function updateAdminUserRoleRequest(
+  fetchWithAuth: AuthFetchFn,
+  userId: string,
+  role: "PATIENT" | "OPERATOR" | "ADMIN",
+): Promise<AdminApiResult<AdminUserMutationResponseData>> {
+  try {
+    const encodedId = encodeURIComponent(userId);
+    const response = await fetchWithAuth(`/api/admin/users/${encodedId}/role`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    });
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<AdminUserMutationResponseData> | ApiErrorResponse
+    >(response);
+
+    if (!response.ok || !body || !body.success || !body.data?.user?.id) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : getFallbackErrorMessage(response.status, "update user role"),
+      };
+    }
+
+    return { ok: true, message: body.message, data: body.data };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      message: "Could not reach the CareSync server. Please check your connection and try again.",
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin Platform Transactions Audit API                                      */
+/* -------------------------------------------------------------------------- */
+
+export type AdminPaymentStatus =
+  | "INITIATED"
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "CANCELLED"
+  | "REFUNDED";
+
+export interface AdminPaymentListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: AdminPaymentStatus;
+  currency?: SupportedCurrency;
+}
+
+export interface AdminPaymentRecord {
+  id: string;
+  appointmentId: string;
+  patientId: string;
+  patientName?: string;
+  patientEmail?: string;
+  operatorId?: string;
+  amountMinorUnits: number;
+  currency: SupportedCurrency;
+  provider: string;
+  providerReference?: string;
+  status: AdminPaymentStatus;
+  reconciliationStatus: "NONE" | "MANUAL_REFUND_REQUIRED";
+  verifiedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminRevenueByCurrency {
+  currency: SupportedCurrency;
+  totalMinorUnits: number;
+  transactionCount: number;
+}
+
+export interface AdminPaymentListResponseData {
+  payments: AdminPaymentRecord[];
+  pagination: PaginationMeta;
+  revenueByCurrency: AdminRevenueByCurrency[];
+  totalPaidTransactions: number;
+}
+
+export async function listAdminPaymentsRequest(
+  fetchWithAuth: AuthFetchFn,
+  query: AdminPaymentListQuery = {},
+): Promise<AdminApiResult<AdminPaymentListResponseData>> {
+  try {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.search !== undefined && query.search.trim().length > 0) {
+      params.set("search", query.search.trim());
+    }
+    if (query.status !== undefined) params.set("status", query.status);
+    if (query.currency !== undefined) params.set("currency", query.currency);
+
+    const qs = params.toString();
+    const response = await fetchWithAuth(
+      `/api/admin/payments${qs.length > 0 ? `?${qs}` : ""}`,
+      { method: "GET" },
+    );
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<AdminPaymentListResponseData> | ApiErrorResponse
+    >(response);
+
+    if (
+      !response.ok ||
+      !body ||
+      !body.success ||
+      !body.data ||
+      !Array.isArray(body.data.payments)
+    ) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : getFallbackErrorMessage(response.status, "load transactions"),
+      };
+    }
+
+    return { ok: true, message: body.message, data: body.data };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      message: "Could not reach the CareSync server. Please check your connection and try again.",
     };
   }
 }
