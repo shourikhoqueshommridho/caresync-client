@@ -28,9 +28,30 @@ type ResultState =
 function PaymentResultContent() {
   const searchParams = useSearchParams();
   const tranId = searchParams.get("tranId")?.trim() ?? "";
-  const { fetchWithAuth, isInitializing, isAuthenticated } = useAuth();
+  const returnStatusHint = searchParams.get("status")?.trim() ?? "";
+  const {
+    fetchWithAuth,
+    isInitializing,
+    isAuthenticated,
+    refreshSession,
+    sessionRestoreError,
+  } = useAuth();
   const [reloadTick, setReloadTick] = useState(0);
+  const [isRetryingSession, setIsRetryingSession] = useState(false);
   const [state, setState] = useState<ResultState>({ status: "loading" });
+
+  // Build return URL preserving query params (status is never trusted as proof of payment).
+  const returnParams = new URLSearchParams();
+  if (returnStatusHint) {
+    returnParams.set("status", returnStatusHint);
+  }
+  if (tranId) {
+    returnParams.set("tranId", tranId);
+  }
+  const currentResultPath = returnParams.toString()
+    ? `${routes.paymentResult}?${returnParams.toString()}`
+    : routes.paymentResult;
+  const loginWithNextHref = `${routes.login}?next=${encodeURIComponent(currentResultPath)}`;
 
   useEffect(() => {
     if (isInitializing) {
@@ -79,7 +100,7 @@ function PaymentResultContent() {
     return () => controller.abort();
   }, [fetchWithAuth, isAuthenticated, isInitializing, reloadTick, tranId]);
 
-  if (isInitializing) {
+  if (isInitializing || isRetryingSession) {
     return (
       <div className="text-center">
         <Loader2
@@ -90,6 +111,43 @@ function PaymentResultContent() {
         <h1 className="mt-4 text-[20px] font-extrabold text-navy">
           Verifying Session…
         </h1>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated && sessionRestoreError) {
+    return (
+      <div className="text-center">
+        <AlertCircle
+          size={36}
+          className="mx-auto text-red-600"
+          aria-hidden="true"
+        />
+        <h1 className="mt-4 text-[22px] font-extrabold text-navy">
+          Unable to Verify Session
+        </h1>
+        <p className="mt-2 text-[14px] text-slate-ink">{sessionRestoreError}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setIsRetryingSession(true);
+              void refreshSession().finally(() => {
+                setIsRetryingSession(false);
+              });
+            }}
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-primary px-5 text-[14px] font-bold text-white hover:bg-blue-800"
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+            Retry
+          </button>
+          <Link
+            href={loginWithNextHref}
+            className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#d6e0f0] bg-white px-5 text-[14px] font-bold text-navy hover:bg-[#f4f7fc]"
+          >
+            Log In
+          </Link>
+        </div>
       </div>
     );
   }
@@ -111,7 +169,7 @@ function PaymentResultContent() {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
-            href={routes.login}
+            href={loginWithNextHref}
             className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-primary px-5 text-[14px] font-bold text-white hover:bg-blue-800"
           >
             Log In

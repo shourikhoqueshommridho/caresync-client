@@ -5,6 +5,7 @@
  * consistent across the application.
  */
 export const routes = {
+  paymentResult: "/payment/result",
   home: "/#home",
   login: "/login",
   register: "/register",

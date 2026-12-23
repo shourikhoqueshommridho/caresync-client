@@ -27,6 +27,7 @@ type AuthContextValue = {
   accessToken: string | null;
   isInitializing: boolean;
   isAuthenticated: boolean;
+  sessionRestoreError: string | null;
   login: (payload: LoginRequest) => Promise<AuthApiResult<AuthSessionData>>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<AuthSessionData | null>;
@@ -40,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SafeUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  const [sessionRestoreError, setSessionRestoreError] = useState<string | null>(null);
 
   const initPromiseRef = useRef<Promise<AuthSessionData | null> | null>(null);
   const refreshInFlightRef = useRef<Promise<AuthSessionData | null> | null>(null);
@@ -77,16 +79,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (!result.ok) {
           clearClientSession();
+          // 401/403 means no valid session exists; 0/5xx are transient failures.
+          const isTransient = result.status === 0 || result.status >= 500;
+          setSessionRestoreError(isTransient ? result.message : null);
           return null;
         }
 
         accessTokenRef.current = result.data.accessToken;
         setAccessToken(result.data.accessToken);
         setUser(result.data.user);
+        setSessionRestoreError(null);
         return result.data;
       } catch {
         if (requestVersion === sessionVersionRef.current) {
           clearClientSession();
+          setSessionRestoreError(
+            "Could not reach the CareSync server to restore your session.",
+          );
         }
         return null;
       }
@@ -126,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         accessTokenRef.current = result.data.accessToken;
         setAccessToken(result.data.accessToken);
         setUser(result.data.user);
+        setSessionRestoreError(null);
         setIsInitializing(false);
       }
       return result;
@@ -137,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionVersionRef.current += 1;
     await logoutRequest();
     clearClientSession();
+    setSessionRestoreError(null);
     setIsInitializing(false);
   }, [clearClientSession]);
 
@@ -215,6 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accessToken,
       isInitializing,
       isAuthenticated: Boolean(user && accessToken),
+      sessionRestoreError,
       login,
       logout,
       refreshSession,
@@ -225,6 +237,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       accessToken,
       isInitializing,
+      sessionRestoreError,
       login,
       logout,
       refreshSession,

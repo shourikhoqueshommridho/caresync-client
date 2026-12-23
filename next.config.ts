@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+const API_PROXY_TARGET = (
+  process.env.API_PROXY_TARGET?.trim() || "https://caresync-server-beryl.vercel.app"
+).replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   cacheComponents: true,
@@ -16,6 +20,14 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${API_PROXY_TARGET}/api/:path*`,
+      },
+    ];
   },
 };
 

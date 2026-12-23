@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Building2, RefreshCw, Stethoscope, UserRound, UserRoundPlus } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
+  API_BASE_URL,
   buildGoogleAuthStartUrl,
   getGoogleAuthErrorMessage,
   getRoleHomeRoute,
@@ -45,10 +46,6 @@ type RegisterApiResponse = {
     };
   };
 };
-
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
-).replace(/\/+$/, "");
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const uppercasePattern = /[A-Z]/;

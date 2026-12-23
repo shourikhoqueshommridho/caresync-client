@@ -8,6 +8,7 @@ import {
   buildGoogleAuthStartUrl,
   getGoogleAuthErrorMessage,
   getRoleHomeRoute,
+  resolveSafeNextPath,
 } from "@/lib/auth";
 import { routes } from "@/lib/routes";
 import { useAuth } from "./AuthProvider";
@@ -143,7 +144,11 @@ export default function LoginForm() {
         });
       }
 
-      const destination = getRoleHomeRoute(user.role, user.operatorApprovalStatus);
+      const nextParam = resolveSafeNextPath(
+        new URLSearchParams(window.location.search).get("next"),
+      );
+      const destination =
+        nextParam ?? getRoleHomeRoute(user.role, user.operatorApprovalStatus);
       router.push(destination);
       router.refresh();
     } finally {

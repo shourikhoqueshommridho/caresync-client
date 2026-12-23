@@ -57,8 +57,27 @@ export type AuthApiResult<T> =
   | { ok: false; status: number; code?: string; message: string };
 
 export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
+  process.env.NEXT_PUBLIC_API_URL?.trim() ?? ""
 ).replace(/\/+$/, "");
+
+/**
+ * Validates an internal redirect target (such as ?next=...) to prevent open
+ * redirects. Only same-origin relative paths starting with a single "/" are
+ * accepted.
+ */
+export function resolveSafeNextPath(rawNext: string | null): string | null {
+  if (!rawNext) {
+    return null;
+  }
+  const trimmed = rawNext.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return null;
+  }
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
 
 export function getRoleHomeRoute(
   role: UserRole,
