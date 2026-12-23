@@ -66,7 +66,7 @@ These credentials are provided for evaluator/demo access. Password placeholders 
 | --- | --- | --- |
 | **Admin** | `shourikshommridho@gmail.com` | `[Temporary demo password]` |
 | **Operator / Doctor** | `azharulh506@gmail.com` | `[Temporary demo password]` |
-| **Patient** | `azharulh506@gmail.com` | `[Temporary demo password]` |
+| **Patient** | `azharul506@gmail.com` | `[Temporary demo password]` |
 
 > No real account passwords or secrets are committed in this repository. Replace the placeholders with dedicated temporary demo passwords and verify that each account has the expected role and approval status before sharing with evaluators.
 
