@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  FileText,
   Loader2,
+  Pill,
   RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -22,6 +24,9 @@ import {
   transitionAppointmentStatusRequest,
   type TransitionableAppointmentStatus,
 } from "@/lib/operator";
+import OperatorClinicalModal, {
+  type ClinicalModalMode,
+} from "./OperatorClinicalModal";
 
 type AppointmentsLoadState =
   | {
@@ -72,6 +77,10 @@ export default function OperatorAppointmentsSection({
   const [page, setPage] = useState(1);
   const [reloadCount, setReloadCount] = useState(0);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [activeClinicalModal, setActiveClinicalModal] = useState<{
+    appointment: SafeAppointment;
+    mode: ClinicalModalMode;
+  } | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -305,6 +314,8 @@ export default function OperatorAppointmentsSection({
             const canStart =
               appt.status === "CONFIRMED" && appt.paymentStatus === "PAID";
             const canComplete = appt.status === "IN_PROGRESS";
+            const canManageClinical =
+              appt.status === "IN_PROGRESS" || appt.status === "COMPLETED";
 
             return (
               <div
@@ -393,6 +404,37 @@ export default function OperatorAppointmentsSection({
                         Mark Completed
                       </button>
                     )}
+
+                    {canManageClinical && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveClinicalModal({
+                              appointment: appt,
+                              mode: "prescription",
+                            })
+                          }
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#cfe0ff] bg-[#eef4ff] px-3 text-[12px] font-bold text-[#174ca7] hover:bg-[#dce8ff]"
+                        >
+                          <Pill size={13} aria-hidden="true" />
+                          Prescription
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveClinicalModal({
+                              appointment: appt,
+                              mode: "notes",
+                            })
+                          }
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-[12px] font-bold text-teal-800 hover:bg-teal-100"
+                        >
+                          <FileText size={13} aria-hidden="true" />
+                          Notes &amp; PDF
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -428,6 +470,14 @@ export default function OperatorAppointmentsSection({
             </div>
           )}
         </div>
+      )}
+
+      {activeClinicalModal && (
+        <OperatorClinicalModal
+          appointment={activeClinicalModal.appointment}
+          initialMode={activeClinicalModal.mode}
+          onClose={() => setActiveClinicalModal(null)}
+        />
       )}
     </section>
   );
