@@ -1,7 +1,27 @@
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { FacebookLogo, LinkedinLogo, LogoMark, XLogo, YoutubeLogo } from "./Icons";
+import { FacebookLogo, LinkedinLogo, LogoMark, XLogo } from "./Icons";
 import { routes } from "@/lib/routes";
+
+function InstagramLogo({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5" ry="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 
 const quickLinks = [
   { label: "Home", href: routes.home },
@@ -12,10 +32,30 @@ const quickLinks = [
 ];
 
 const socials = [
-  { label: "X", Icon: XLogo },
-  { label: "Facebook", Icon: FacebookLogo },
-  { label: "YouTube", Icon: YoutubeLogo },
-  { label: "LinkedIn", Icon: LinkedinLogo },
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/",
+    ariaLabel: "Facebook (opens in a new tab)",
+    Icon: FacebookLogo,
+  },
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/",
+    ariaLabel: "Instagram (opens in a new tab)",
+    Icon: InstagramLogo,
+  },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/",
+    ariaLabel: "LinkedIn (opens in a new tab)",
+    Icon: LinkedinLogo,
+  },
+  {
+    label: "X",
+    href: "https://x.com/",
+    ariaLabel: "X (Twitter) (opens in a new tab)",
+    Icon: XLogo,
+  },
 ];
 
 export default function Footer() {
@@ -46,14 +86,19 @@ export default function Footer() {
 
         <span className="hidden h-12 w-px bg-white/20 lg:block" />
 
-        <span className="text-[10px] font-semibold text-white/85">Social links coming soon</span>
-        <ul aria-label="Social account icons; links not configured" className="flex items-center gap-3 lg:gap-4">
-          {socials.map(({ label, Icon }) => (
-            <li key={label} className="text-white/85" title={`${label} account link not configured`}>
-              <span className="block">
+        <ul aria-label="Social media links" className="flex items-center gap-3 lg:gap-4">
+          {socials.map(({ label, href, ariaLabel, Icon }) => (
+            <li key={label}>
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={ariaLabel}
+                title={label}
+                className="block rounded-md p-1 text-white/85 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
                 <Icon size={18} />
-                <span className="sr-only">{label} account link not configured</span>
-              </span>
+              </a>
             </li>
           ))}
         </ul>
