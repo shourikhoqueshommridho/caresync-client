@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   BadgeCheck,
+  BarChart3,
   Building2,
   CheckCircle2,
   ChevronLeft,
@@ -37,6 +38,7 @@ import type { OperatorApprovalStatus, SafeUser } from "@/lib/auth";
 import { formatConsultationFee } from "@/lib/doctor-directory";
 import AdminDepartmentsSection from "./AdminDepartmentsSection";
 import AdminDoctorVerificationsSection from "./AdminDoctorVerificationsSection";
+import AdminGlobalAnalyticsSection from "./AdminGlobalAnalyticsSection";
 import AdminTransactionsSection from "./AdminTransactionsSection";
 import AdminUsersSection from "./AdminUsersSection";
 import DashboardShell, { type DashboardNavItem } from "./DashboardShell";
@@ -44,6 +46,7 @@ import OperatorProfileAvatarSection from "./OperatorProfileAvatarSection";
 
 type AdminSection =
   | "overview"
+  | "analytics"
   | "approvals"
   | "doctorVerifications"
   | "users"
@@ -71,6 +74,7 @@ const STATUS_TABS: readonly {
 
 const navItems: readonly DashboardNavItem<AdminSection>[] = [
   { id: "overview", label: "Platform Overview", icon: LayoutDashboard },
+  { id: "analytics", label: "Global Analytics", icon: BarChart3 },
   { id: "approvals", label: "Operator Approvals", icon: UserCheck },
   { id: "doctorVerifications", label: "Doctor Verifications", icon: BadgeCheck },
   { id: "users", label: "User Management", icon: Users },
@@ -965,6 +969,10 @@ export default function AdminDashboardClient() {
 
       {section === "departments" && (
         <AdminDepartmentsSection fetchWithAuth={fetchWithAuth} onNotice={setNotice} />
+      )}
+
+      {section === "analytics" && (
+        <AdminGlobalAnalyticsSection fetchWithAuth={fetchWithAuth} />
       )}
 
       {section === "transactions" && (

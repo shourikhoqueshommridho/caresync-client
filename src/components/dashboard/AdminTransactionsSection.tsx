@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  FileSpreadsheet,
+  FileText,
   Loader2,
   RefreshCw,
   Search,
@@ -18,6 +21,11 @@ import {
   type AuthFetchFn,
   type PaginationMeta,
 } from "@/lib/admin";
+import { exportAdminPaymentsRequest } from "@/lib/admin-analytics";
+import {
+  downloadTransactionsCsv,
+  downloadTransactionsPdf,
+} from "@/lib/admin-export";
 import { formatConsultationFee, type SupportedCurrency } from "@/lib/doctor-directory";
 import { formatPaymentProviderLabel } from "@/lib/payments";
 
@@ -75,6 +83,11 @@ export default function AdminTransactionsSection({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [exportingFormat, setExportingFormat] = useState<"csv" | "pdf" | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -121,6 +134,42 @@ export default function AdminTransactionsSection({
     };
   }, [currencyFilter, debouncedSearch, fetchWithAuth, page, reloadTick, statusFilter]);
 
+  async function handleExport(format: "csv" | "pdf") {
+    if (exportingFormat) return;
+    setExportFeedback(null);
+    setExportingFormat(format);
+    try {
+      const result = await exportAdminPaymentsRequest(fetchWithAuth, {
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
+        ...(currencyFilter !== "ALL" ? { currency: currencyFilter } : {}),
+      });
+      if (!result.ok) {
+        setExportFeedback({ type: "error", message: result.message });
+        return;
+      }
+      if (format === "csv") {
+        downloadTransactionsCsv(result.data);
+      } else {
+        downloadTransactionsPdf(result.data);
+      }
+      const truncatedNote = result.data.truncated
+        ? ` (capped at ${result.data.exportedCount} of ${result.data.totalMatched} matched records)`
+        : "";
+      setExportFeedback({
+        type: "success",
+        message: `Exported ${result.data.exportedCount} transaction${result.data.exportedCount === 1 ? "" : "s"} as ${format.toUpperCase()}${truncatedNote}.`,
+      });
+    } catch {
+      setExportFeedback({
+        type: "error",
+        message: `Could not generate transactions ${format.toUpperCase()} export.`,
+      });
+    } finally {
+      setExportingFormat(null);
+    }
+  }
+
   return (
     <section className="rounded-2xl border border-[#e3eaf6] bg-white p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -130,16 +179,62 @@ export default function AdminTransactionsSection({
             Verified gateway transaction audit from MongoDB. Revenue counts strictly PAID transactions.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setReloadTick((prev) => prev + 1)}
-          disabled={isLoading}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#dce6f7] bg-white px-3 py-2 text-[12px] font-bold text-navy transition-colors hover:bg-[#f4f7fc] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} aria-hidden="true" />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isLoading || exportingFormat !== null}
+            onClick={() => void handleExport("csv")}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#dce6f7] bg-white px-3 py-2 text-[12px] font-bold text-navy transition-colors hover:bg-[#f4f7fc] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {exportingFormat === "csv" ? (
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <FileSpreadsheet size={14} aria-hidden="true" />
+            )}
+            Export CSV
+          </button>
+          <button
+            type="button"
+            disabled={isLoading || exportingFormat !== null}
+            onClick={() => void handleExport("pdf")}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#cfe0ff] bg-[#eef4ff] px-3 py-2 text-[12px] font-bold text-primary transition-colors hover:bg-[#dce8ff] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {exportingFormat === "pdf" ? (
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <FileText size={14} aria-hidden="true" />
+            )}
+            Export PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => setReloadTick((prev) => prev + 1)}
+            disabled={isLoading}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#dce6f7] bg-white px-3 py-2 text-[12px] font-bold text-navy transition-colors hover:bg-[#f4f7fc] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
       </div>
+
+      {exportFeedback && (
+        <div
+          role={exportFeedback.type === "error" ? "alert" : "status"}
+          className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[12.5px] font-medium ${
+            exportFeedback.type === "error"
+              ? "border-red-200 bg-red-50 text-red-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+          }`}
+        >
+          {exportFeedback.type === "error" ? (
+            <AlertCircle size={15} aria-hidden="true" />
+          ) : (
+            <CheckCircle2 size={15} aria-hidden="true" />
+          )}
+          <span>{exportFeedback.message}</span>
+        </div>
+      )}
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-xl border border-[#e3eaf6] bg-[#f8faff] p-4">
