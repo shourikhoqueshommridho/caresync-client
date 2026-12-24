@@ -29,25 +29,25 @@ CareSync streamlines specialist discovery and telehealth consultation scheduling
 ## Key Features
 
 ### Implemented Features
-- **Responsive Homepage & Navigation:** CareSync header with `Home`, `Find Specialists`, `Clinics & Departments`, `How It Works`, and `AI Health Assistant`, authenticated user menu with avatar and role badge, mobile drawer navigation, and footer with healthcare disclaimer.
+- **Responsive Homepage & Navigation:** CareSync header with `Home`, `Find Specialists`, `Clinics & Departments`, `How It Works`, and `AI Health Assistant`, authenticated user menu with avatar and role badge, mobile drawer navigation, and footer with quick links (`Home`, `Find Specialists`, `Clinics & Departments`, `About Us`, `Contact Us`) and healthcare disclaimer.
+- **About Us (`/about`):** Dedicated page with an About CareSync introduction, Who We Are, Mission & Vision, Core Values, role-based platform benefits (Patients, Doctors/Operators, Administrators), clearly labeled demo advisory profiles (illustrative only — not real doctors or licensed medical professionals), Why Choose CareSync, and a call-to-action section. Linked directly from the Footer's **About Us** quick link.
 - **Specialist Directory (`/find-specialists`):** Live search, department filtering, location and condition filtering, consultation fee range filters, sorting, server-side pagination, and specialist profile links (`/doctors/[id]`).
-- **Clinics & Departments (`/departments`, `/departments/[slug]`):** Dynamic department listing backed by the backend API with department-specific specialist views.
-- **Appointment Booking (`/book-appointment/[doctorId]`):** Slot selection from real operator schedules, consultation mode display, reservation flow, and handoff to SSLCommerz payment initiation.
-- **Authentication & Session Management (`/login`, `/register`, `/auth/callback`):** Email/password registration (Patient or Operator with department selection), email/password login, Google OAuth callback support, access-token refresh session restoration, and logout.
-- **Patient Dashboard (`/patient/dashboard`):** Live overview, upcoming and past appointments with cancellation support, payment history table, and profile picture upload (ImgBB).
-- **Operator Dashboard (`/operator/dashboard`, `/operator/pending-approval`):** Approval-gated dashboard with schedule slot CRUD (create, edit, deactivate), patient queue status transitions, operator analytics & earnings, department assignment, and profile picture upload.
-- **Admin Dashboard (`/admin/dashboard`):** Live platform overview metrics, Operator Approvals workflow (Pending / Approved / Rejected with confirmation modal), User Management (search, role/status filters, pagination, status/role updates with self/last-admin guards), Department Management, Transactions audit table (`ALL`, `BDT`, `USD`, `EUR`, `GBP` filters with verified `PAID` revenue summary), and Admin Profile picture upload.
-- **Shared Profile Picture Upload:** Reusable `OperatorProfileAvatarSection` used by Patient, Operator, and Admin profiles with JPG/JPEG/PNG/WebP validation (max 5 MB), local preview, ImgBB upload, retry-save support, and immediate `AuthProvider` synchronization across the Profile view, Dashboard header, and Navbar.
+- **Clinics & Departments (`/departments`, `/departments/[slug]`):** Dynamic department listing and department-specific specialist directories backed by `GET /api/departments` and `GET /api/doctors?department=<slug>`.
+- **Appointment Booking (`/book-appointment/[doctorId]`):** Slot selection from real operator schedules, consultation mode selection (`video`, `in-person`, or both), server-authoritative pricing (`BDT 500` / `1,000` / `1,500`), reservation flow, and handoff to SSLCommerz payment initiation.
+- **Authentication & Session Management (`/login`, `/register`, `/auth/callback`):** Email/password registration (Patient or Operator with department selection), email/password login, Google OAuth callback support, access-token refresh session restoration, and logout. GitHub auth options have been removed from Sign In and Sign Up.
+- **Contact Us (`/contact`):** Responsive support inquiry page connected directly to `POST /api/contact` with category selection (`APPOINTMENT_SUPPORT`, `PAYMENT_ISSUES`, `TECHNICAL_SUPPORT`, `GENERAL_INQUIRY`), client-side validation, rate-limit handling (`429`), and submission confirmation feedback.
+- **Patient Dashboard (`/patient/dashboard`):** Live overview, upcoming and past appointments with cancellation support, payment history table, and server-side profile picture upload.
+- **Operator Dashboard (`/operator/dashboard`, `/operator/pending-approval`):** Approval-gated dashboard with professional profile draft/submission workflow (`/api/doctor-profiles/me`), schedule slot CRUD (create, edit, deactivate), patient queue status transitions, operator analytics & earnings, department assignment, and server-side profile picture upload.
+- **Admin Dashboard (`/admin/dashboard`):** Live platform overview metrics, Operator Approvals workflow (Pending / Approved / Rejected with confirmation modal), Doctor Professional Profile Verifications (separate from operator account approval), User Management (search, role/status filters, pagination, status/role updates with self/last-admin guards), Department Management, Transactions audit table (`ALL`, `BDT`, `USD`, `EUR`, `GBP` filters with verified `PAID` revenue summary), and Admin Profile picture upload.
+- **Shared Server-Side Profile Picture Upload:** Reusable `OperatorProfileAvatarSection` used by Patient, Operator, and Admin profiles with JPG/JPEG/PNG/WebP validation, local preview, server-side upload via `POST /api/profile/me/avatar` (max 2 MB decoded image), retry-save support, and immediate `AuthProvider` synchronization across the Profile view, Dashboard header, and Navbar.
 - **SSLCommerz Payment Flow (`/payment/result`):** Initiates checkout through the backend in `BDT`, redirects to SSLCommerz, restores the authenticated session after callback, and displays verified payment status.
 - **AI Health Assistant (`/ai-health-assistant`):** Interactive chat UI backed by the server-side Gemini integration with emergency symptom screening, rate-limit handling, and medical disclaimers (session-only; conversations are not stored in MongoDB).
 
 ### Partial or Not Yet Implemented
-- **About Us (`/about`):** Route is not yet implemented.
-- **Contact (`/contact`):** Currently renders a placeholder notice stating contact details are not configured.
 - **Medical Records & Prescriptions:** Patient dashboard shows an empty notice (`No records API available yet`); Operator prescription creation and downloadable consultation notes are not implemented.
 - **Avatar Removal Button:** The backend supports clearing `profileImage` (`avatarUrl: ""`), but the shared avatar UI does not currently expose a Remove Picture button.
 - **Saved Specialists / Wishlist:** Heart toggle on specialist cards works in React component state only and does not persist across page reloads.
-- **Footer Social Links:** Icons render with `"Social links coming soon"` placeholder text.
+- **Footer Social Links:** Icons render with `"Social links coming soon"` placeholder text (links not configured).
 - **Optional Enhancements Not Implemented:** Persistent theme toggle and downloadable PDF payment invoices/receipts.
 
 ## User Roles
@@ -55,8 +55,8 @@ CareSync streamlines specialist discovery and telehealth consultation scheduling
 | Role | Access Scope | Main Capabilities |
 | --- | --- | --- |
 | **PATIENT** | `/patient/dashboard`, booking & payment routes | Browse specialists, book/cancel eligible appointments, pay via SSLCommerz, view payment history, upload avatar |
-| **OPERATOR** | `/operator/dashboard`, `/operator/pending-approval` | Manage profile, department, schedule slots, patient queue transitions, and analytics (requires `APPROVED` status) |
-| **ADMIN** | `/admin/dashboard` | Manage operator approvals, users (role/status), departments, transaction audits, overview metrics, and own avatar |
+| **OPERATOR** | `/operator/dashboard`, `/operator/pending-approval` | Manage professional profile & verification submission, department, schedule slots, patient queue transitions, and analytics (requires `APPROVED` status) |
+| **ADMIN** | `/admin/dashboard` | Manage operator approvals, doctor profile verifications, users (role/status), departments, transaction audits, overview metrics, and own avatar |
 
 ## Demo Login Credentials
 
@@ -132,7 +132,8 @@ Configure these in `.env.local` for local development and in Vercel Project Sett
 | --- | --- | --- | --- |
 | `API_PROXY_TARGET` | Server-side (Next.js config) | Optional | Target backend origin for `/api/:path*` rewrites in `next.config.ts`. Defaults to `https://caresync-server-beryl.vercel.app`. |
 | `NEXT_PUBLIC_API_URL` | Public (browser) | Optional | Optional explicit API base URL read in `src/lib/auth.ts`. Leave empty to use same-origin `/api/*` proxy rewrites. |
-| `NEXT_PUBLIC_IMGBB_API_KEY` | Public (browser) | Required for avatar uploads | ImgBB API key used directly by `src/lib/profile.ts` for Patient, Operator, and Admin profile picture uploads. |
+
+> **Server-Side Avatar Uploads:** The client no longer uses `NEXT_PUBLIC_IMGBB_API_KEY`. Profile pictures are uploaded to the CareSync backend (`POST /api/profile/me/avatar`), which handles validation and ImgBB integration server-side using `IMGBB_API_KEY`.
 
 ## API Integration
 
@@ -152,6 +153,7 @@ When `NEXT_PUBLIC_API_URL` is omitted, client requests call relative `/api/*` pa
 - Role-aware navigation routes users to `/patient/dashboard`, `/operator/dashboard` (or `/operator/pending-approval`), or `/admin/dashboard`.
 - Destructive or sensitive dashboard actions use custom React confirmation modals instead of native browser `alert()`, `confirm()`, or `prompt()` dialogs.
 - External avatar URLs are validated with `isSafeHttpUrl()` (`http:`/`https:`, max 500 chars) before rendering or saving.
+- **Google OAuth origin alignment:** When using same-origin `/api/*` proxy rewrites (`NEXT_PUBLIC_API_URL` empty), ensure the backend's `GOOGLE_CALLBACK_URL` and Google Cloud Console authorized redirect URI point to the frontend origin's `/api/auth/google/callback` so the `caresync_google_oauth_state` cookie matches hosts across the redirect.
 
 ## Payment Integration
 
@@ -183,12 +185,13 @@ caresync-client/
 │   └── images/                  # Static clinic, hero, and specialist artwork
 ├── src/
 │   ├── app/                     # Next.js App Router pages
+│   │   ├── about/               # About Us page (linked from Footer Quick Links)
 │   │   ├── admin/               # Admin dashboard route
 │   │   ├── ai-health-assistant/ # AI Health Assistant page & components
 │   │   ├── auth/callback/       # Google OAuth callback handler
 │   │   ├── book-appointment/    # [doctorId] booking & checkout flow
-│   │   ├── contact/             # Contact route (placeholder notice)
-│   │   ├── departments/         # Clinics & Departments pages
+│   │   ├── contact/             # Contact Us page (connected to POST /api/contact)
+│   │   ├── departments/         # Clinics & Departments list + dynamic [slug] directory
 │   │   ├── doctors/             # [id] specialist detail page
 │   │   ├── find-specialists/    # Searchable/filterable specialist directory
 │   │   ├── how-it-works/        # Platform workflow guide
@@ -204,8 +207,9 @@ caresync-client/
 │   │   ├── dashboard/           # Patient, Operator, and Admin dashboard modules
 │   │   ├── Footer.tsx
 │   │   ├── Navbar.tsx
+│   │   ├── Specialists.tsx      # Dynamic Featured Doctors section (GET /api/doctors/featured)
 │   │   └── UserAvatar.tsx       # Safe avatar rendering with URL-tracked fallback
-│   └── lib/                     # Typed API helpers (auth, admin, profile, payments, routes)
+│   └── lib/                     # Typed API helpers (auth, admin, contact, doctor-profile, payments, routes)
 ├── next.config.ts               # Rewrites /api/* proxy & Turbopack/React Compiler config
 └── package.json
 ```
@@ -213,5 +217,5 @@ caresync-client/
 ## Important Notes
 
 - Node.js and npm must be installed locally to run `lint`, `tsc`, and `build`; live deployment checks and production smoke tests should be completed after pushing changes to `origin/main`.
-- Ensure `NEXT_PUBLIC_IMGBB_API_KEY` is configured in Vercel if you want profile picture uploads to succeed in production.
+- Configure `IMGBB_API_KEY` on the **backend server** (`caresync-server`) for profile picture uploads; do not place it in `caresync-client` environment variables.
 - Replace the demo credential placeholders in this README with verified evaluator accounts before submitting.
