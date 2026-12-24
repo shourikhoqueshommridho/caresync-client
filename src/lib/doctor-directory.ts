@@ -41,6 +41,24 @@ export interface PublicDoctor {
   createdAt: string;
 }
 
+export interface FeaturedDoctor {
+  id: string;
+  name: string;
+  profileImage?: string;
+  department?: DoctorDepartmentRef;
+  designation?: string;
+  specialties: string[];
+  yearsOfExperience?: number;
+  consultationModes: Array<"video" | "in-person">;
+  consultationFeeMinorUnits?: number;
+  currency?: SupportedCurrency;
+  verifiedAt?: string;
+}
+
+export interface FeaturedDoctorsResponseData {
+  doctors: FeaturedDoctor[];
+}
+
 export interface DoctorListResponseData {
   doctors: PublicDoctor[];
   pagination: PaginationMeta;
@@ -321,6 +339,122 @@ function buildFallbackErrorMessage(status: number, resource: string): string {
   return `Unable to load ${resource} right now.`;
 }
 
+export async function fetchFeaturedDoctorsRequest(
+  limit = 4,
+  signal?: AbortSignal,
+): Promise<DirectoryApiResult<FeaturedDoctorsResponseData>> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 4, 1), 12);
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/doctors/featured?limit=${safeLimit}`,
+      {
+        method: "GET",
+        cache: "no-store",
+        signal,
+      },
+    );
+
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<FeaturedDoctorsResponseData> | ApiErrorResponse
+    >(response);
+
+    if (
+      !response.ok ||
+      !body ||
+      !body.success ||
+      !body.data ||
+      !Array.isArray(body.data.doctors)
+    ) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : buildFallbackErrorMessage(response.status, "featured specialists"),
+      };
+    }
+
+    return {
+      ok: true,
+      message: body.message,
+      data: body.data,
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
+
+    return {
+      ok: false,
+      status: 0,
+      message:
+        "Could not reach the CareSync server. Please check that the backend is running and try again.",
+    };
+  }
+}
+
+export async function fetchDepartmentBySlugRequest(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<DirectoryApiResult<{ department: PublicDepartment }>> {
+  const trimmedSlug = slug.trim().toLowerCase();
+  if (!trimmedSlug) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_DEPARTMENT_SLUG",
+      message: "Invalid department slug.",
+    };
+  }
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/departments/${encodeURIComponent(trimmedSlug)}`,
+      {
+        method: "GET",
+        cache: "no-store",
+        signal,
+      },
+    );
+
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<{ department: PublicDepartment }> | ApiErrorResponse
+    >(response);
+
+    if (!response.ok || !body || !body.success || !body.data?.department) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : buildFallbackErrorMessage(response.status, "department"),
+      };
+    }
+
+    return {
+      ok: true,
+      message: body.message,
+      data: body.data,
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
+
+    return {
+      ok: false,
+      status: 0,
+      message:
+        "Could not reach the CareSync server. Please check that the backend is running and try again.",
+    };
+  }
+}
+
 export async function fetchDoctorsRequest(
   params: DoctorDirectoryParams,
   signal?: AbortSignal,
@@ -332,6 +466,7 @@ export async function fetchDoctorsRequest(
   try {
     const response = await fetch(`${API_BASE_URL}/api/doctors?${queryString}`, {
       method: "GET",
+      cache: "no-store",
       signal,
     });
 
