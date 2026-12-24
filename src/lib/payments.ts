@@ -249,3 +249,90 @@ export async function fetchPaymentStatusByTranIdRequest(
     };
   }
 }
+
+export interface PaymentReceiptFeeLine {
+  label: string;
+  amountMinorUnits: number;
+  amount: number;
+}
+
+export interface PaymentReceiptData {
+  receiptNumber: string;
+  paymentId: string;
+  transactionId: string;
+  provider: string;
+  status: "PAID";
+  currency: string;
+  amountMinorUnits: number;
+  amount: number;
+  paidAt: string;
+  createdAt: string;
+  reconciliationStatus: string;
+  patient: {
+    name: string;
+  };
+  doctor: {
+    name: string;
+    designation?: string;
+  };
+  appointment: {
+    id: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    timezone: string;
+    consultationMode: string;
+    consultationModes: string[];
+    status: string;
+  };
+  feeBreakdown: PaymentReceiptFeeLine[];
+}
+
+export async function fetchPaymentReceiptRequest(
+  fetchWithAuth: AuthFetchFn,
+  paymentId: string,
+  signal?: AbortSignal,
+): Promise<BookingApiResult<PaymentReceiptData>> {
+  const trimmed = paymentId.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_PAYMENT_ID",
+      message: "Missing payment ID.",
+    };
+  }
+
+  try {
+    const response = await fetchWithAuth(
+      `/api/payments/${encodeURIComponent(trimmed)}/receipt`,
+      { method: "GET", signal },
+    );
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<PaymentReceiptData> | ApiErrorResponse
+    >(response);
+
+    if (!response.ok || !body || !body.success || !body.data) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : "Unable to load payment receipt from the server.",
+      };
+    }
+
+    return { ok: true, message: body.message, data: body.data };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
+    return {
+      ok: false,
+      status: 0,
+      message: "Could not reach the CareSync server to download the receipt.",
+    };
+  }
+}
