@@ -52,6 +52,7 @@ export interface SafeAppointment {
   operatorId: string;
   slotId: string;
   consultationMode: ConsultationMode;
+  consultationModes?: ConsultationMode[];
   date: string;
   startTime: string;
   endTime: string;
@@ -79,12 +80,13 @@ export interface AppointmentResponseData {
 /**
  * Exact POST /api/appointments payload allowed by the backend validator.
  * Fee, currency, timezone, and duration are intentionally omitted —
- * the backend always derives them authoritatively from the Slot record.
+ * the backend always derives them authoritatively from the selected modes and Slot record.
  */
 export interface CreateAppointmentInput {
   operatorId: string;
   slotId: string;
   consultationMode: ConsultationMode;
+  consultationModes?: ConsultationMode[];
   date: string;
   startTime: string;
   patientName: string;
@@ -97,8 +99,73 @@ export type BookingApiResult<T> =
   | { ok: true; message: string; data: T }
   | { ok: false; status: number; code?: string; message: string };
 
+export const CONSULTATION_MODE_FEE_MINOR_UNITS: Readonly<
+  Record<ConsultationMode, number>
+> = {
+  video: 50_000,
+  "in-person": 100_000,
+};
+
+const CANONICAL_MODE_ORDER: readonly ConsultationMode[] = ["video", "in-person"];
+
+export function normalizeSelectedModes(
+  modes: readonly ConsultationMode[],
+): ConsultationMode[] {
+  const unique = new Set(modes);
+  return CANONICAL_MODE_ORDER.filter((mode) => unique.has(mode));
+}
+
+export function calculateConsultationFeeMinorUnits(
+  modes: readonly ConsultationMode[],
+): number | null {
+  const normalized = normalizeSelectedModes(modes);
+  if (normalized.length === 0) {
+    return null;
+  }
+  return normalized.reduce(
+    (sum, mode) => sum + CONSULTATION_MODE_FEE_MINOR_UNITS[mode],
+    0,
+  );
+}
+
+export function formatBdtAmount(minorUnits: number): string {
+  const major = minorUnits / 100;
+  return `BDT ${major.toLocaleString("en-US", {
+    minimumFractionDigits: Number.isInteger(major) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function formatDoctorMinimumFeeLabel(
+  availableModes: readonly ConsultationMode[],
+): string {
+  const normalized = normalizeSelectedModes(availableModes);
+  if (normalized.length === 0) {
+    return "Fee not listed";
+  }
+  const hasVideo = normalized.includes("video");
+  const hasInPerson = normalized.includes("in-person");
+  if (hasVideo && hasInPerson) {
+    return "From BDT 500";
+  }
+  if (hasVideo) {
+    return "BDT 500";
+  }
+  return "BDT 1,000";
+}
+
 export function formatConsultationModeLabel(mode: ConsultationMode): string {
   return mode === "video" ? "Video Consultation" : "In-Person Visit";
+}
+
+export function formatConsultationModesLabel(
+  modes: readonly ConsultationMode[],
+): string {
+  const normalized = normalizeSelectedModes(modes);
+  if (normalized.length === 0) {
+    return "—";
+  }
+  return normalized.map(formatConsultationModeLabel).join(" & ");
 }
 
 export function formatSlotDateLabel(date: string): string {
@@ -276,6 +343,12 @@ export async function createAppointmentRequest(
   input: CreateAppointmentInput,
 ): Promise<BookingApiResult<AppointmentResponseData>> {
   try {
+    const requestedModes = normalizeSelectedModes(
+      input.consultationModes && input.consultationModes.length > 0
+        ? input.consultationModes
+        : [input.consultationMode],
+    );
+    const primaryMode = requestedModes[0] ?? input.consultationMode;
     const response = await fetchWithAuth("/api/appointments", {
       method: "POST",
       headers: {
@@ -284,7 +357,8 @@ export async function createAppointmentRequest(
       body: JSON.stringify({
         operatorId: input.operatorId,
         slotId: input.slotId,
-        consultationMode: input.consultationMode,
+        consultationMode: primaryMode,
+        consultationModes: requestedModes,
         date: input.date,
         startTime: input.startTime,
         patientName: input.patientName,

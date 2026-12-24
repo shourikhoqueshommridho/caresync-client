@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
-  formatConsultationModeLabel,
+  formatConsultationModesLabel,
   formatSlotDateLabel,
   type AppointmentStatus,
   type SafeAppointment,
@@ -468,7 +468,9 @@ export default function PatientAppointmentsSection({
                         ) : (
                           <Building2 size={12} aria-hidden="true" />
                         )}
-                        {formatConsultationModeLabel(appt.consultationMode)}
+                        {formatConsultationModesLabel(
+                          appt.consultationModes ?? [appt.consultationMode],
+                        )}
                       </span>
                       <span className="font-bold text-navy">
                         {formatConsultationFee(appt.feeMinorUnits, appt.currency)}

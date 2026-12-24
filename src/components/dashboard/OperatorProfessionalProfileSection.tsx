@@ -582,23 +582,25 @@ export default function OperatorProfessionalProfileSection() {
   }
 
   function addEducationRow() {
+    const key = nextRowKey();
     setForm((prev) => ({
       ...prev,
       education: [
         ...prev.education,
-        { key: nextRowKey(), degrees: "", institution: "", passingYear: "" },
+        { key, degrees: "", institution: "", passingYear: "" },
       ],
     }));
     setErrors((prev) => ({ ...prev, education: undefined }));
   }
 
   function addCertificationRow() {
+    const key = nextRowKey();
     setForm((prev) => ({
       ...prev,
       certifications: [
         ...prev.certifications,
         {
-          key: nextRowKey(),
+          key,
           certificationName: "",
           issuingAuthority: "",
           issueYear: "",
@@ -654,17 +656,17 @@ export default function OperatorProfessionalProfileSection() {
   }
 
   async function handleSubmitForVerification() {
+    const currentStatus = profile?.verificationStatus ?? "NOT_SUBMITTED";
     if (
       isSaving ||
       isSubmitting ||
-      isEditing ||
-      profile?.verificationStatus === "PENDING" ||
-      profile?.verificationStatus === "APPROVED"
+      currentStatus === "PENDING" ||
+      currentStatus === "APPROVED"
     ) {
       return;
     }
 
-    const { errors: validationErrors } = validateForm(form, {
+    const { errors: validationErrors, payload } = validateForm(form, {
       forSubmission: true,
     });
     setErrors(validationErrors);
@@ -680,6 +682,18 @@ export default function OperatorProfessionalProfileSection() {
     setIsSubmitting(true);
     setNotice(null);
     try {
+      if (isEditing) {
+        const saveResult = await updateOwnDoctorProfileRequest(
+          fetchWithAuth,
+          payload,
+        );
+        if (!saveResult.ok) {
+          setNotice({ type: "error", message: saveResult.message });
+          return;
+        }
+        applyProfile(saveResult.data);
+      }
+
       const result = await submitOwnDoctorProfileRequest(fetchWithAuth);
       if (!result.ok) {
         // Surface the exact backend error (INCOMPLETE_PROFILE, 409, 429, …)
@@ -1078,16 +1092,15 @@ export default function OperatorProfessionalProfileSection() {
                         maxLength={150}
                         value={row.degrees}
                         disabled={!isEditing || isBusy}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.currentTarget.value;
                           setForm((prev) => ({
                             ...prev,
                             education: prev.education.map((item) =>
-                              item.key === row.key
-                                ? { ...item, degrees: e.currentTarget.value }
-                                : item,
+                              item.key === row.key ? { ...item, degrees: value } : item,
                             ),
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="MBBS, MD (Cardiology)"
                         className={INPUT_CLASS}
                       />
@@ -1099,16 +1112,15 @@ export default function OperatorProfessionalProfileSection() {
                         maxLength={200}
                         value={row.institution}
                         disabled={!isEditing || isBusy}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.currentTarget.value;
                           setForm((prev) => ({
                             ...prev,
                             education: prev.education.map((item) =>
-                              item.key === row.key
-                                ? { ...item, institution: e.currentTarget.value }
-                                : item,
+                              item.key === row.key ? { ...item, institution: value } : item,
                             ),
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="Dhaka Medical College"
                         className={INPUT_CLASS}
                       />
@@ -1120,16 +1132,15 @@ export default function OperatorProfessionalProfileSection() {
                         inputMode="numeric"
                         value={row.passingYear}
                         disabled={!isEditing || isBusy}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.currentTarget.value;
                           setForm((prev) => ({
                             ...prev,
                             education: prev.education.map((item) =>
-                              item.key === row.key
-                                ? { ...item, passingYear: e.currentTarget.value }
-                                : item,
+                              item.key === row.key ? { ...item, passingYear: value } : item,
                             ),
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="2014"
                         className={INPUT_CLASS}
                       />
@@ -1206,16 +1217,17 @@ export default function OperatorProfessionalProfileSection() {
                         maxLength={200}
                         value={row.certificationName}
                         disabled={!isEditing || isBusy}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.currentTarget.value;
                           setForm((prev) => ({
                             ...prev,
                             certifications: prev.certifications.map((item) =>
                               item.key === row.key
-                                ? { ...item, certificationName: e.currentTarget.value }
+                                ? { ...item, certificationName: value }
                                 : item,
                             ),
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="FCPS (Cardiology)"
                         className={INPUT_CLASS}
                       />
@@ -1227,16 +1239,17 @@ export default function OperatorProfessionalProfileSection() {
                         maxLength={200}
                         value={row.issuingAuthority}
                         disabled={!isEditing || isBusy}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.currentTarget.value;
                           setForm((prev) => ({
                             ...prev,
                             certifications: prev.certifications.map((item) =>
                               item.key === row.key
-                                ? { ...item, issuingAuthority: e.currentTarget.value }
+                                ? { ...item, issuingAuthority: value }
                                 : item,
                             ),
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="Bangladesh College of Physicians and Surgeons"
                         className={INPUT_CLASS}
                       />
@@ -1248,16 +1261,15 @@ export default function OperatorProfessionalProfileSection() {
                         inputMode="numeric"
                         value={row.issueYear}
                         disabled={!isEditing || isBusy}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.currentTarget.value;
                           setForm((prev) => ({
                             ...prev,
                             certifications: prev.certifications.map((item) =>
-                              item.key === row.key
-                                ? { ...item, issueYear: e.currentTarget.value }
-                                : item,
+                              item.key === row.key ? { ...item, issueYear: value } : item,
                             ),
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="2016"
                         className={INPUT_CLASS}
                       />
@@ -1511,7 +1523,7 @@ export default function OperatorProfessionalProfileSection() {
                   : "Save your draft and submit it for administrator verification when ready."}
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
-            {isEditing ? (
+            {isEditing && (
               <>
                 <button
                   type="button"
@@ -1536,7 +1548,8 @@ export default function OperatorProfessionalProfileSection() {
                   )}
                 </button>
               </>
-            ) : (
+            )}
+            {(!isEditing || status === "NOT_SUBMITTED" || status === "REJECTED") && (
               <button
                 type="button"
                 disabled={isBusy || status === "PENDING" || status === "APPROVED"}

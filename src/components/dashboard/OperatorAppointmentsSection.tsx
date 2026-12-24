@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
-  formatConsultationModeLabel,
+  formatConsultationModesLabel,
   formatSlotDateLabel,
   type AppointmentStatus,
   type SafeAppointment,
@@ -334,7 +334,9 @@ export default function OperatorAppointmentsSection({
                         {appt.endTime} ({appt.timezone})
                       </span>
                       <span>
-                        {formatConsultationModeLabel(appt.consultationMode)}
+                        {formatConsultationModesLabel(
+                          appt.consultationModes ?? [appt.consultationMode],
+                        )}
                       </span>
                       <span className="font-bold text-navy">
                         {formatConsultationFee(appt.feeMinorUnits, appt.currency)}

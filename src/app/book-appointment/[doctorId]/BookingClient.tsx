@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -18,12 +18,16 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
+  calculateConsultationFeeMinorUnits,
   createAppointmentRequest,
   fetchAvailableSlotsRequest,
+  formatBdtAmount,
   formatConsultationModeLabel,
+  formatConsultationModesLabel,
   formatSlotDateLabel,
   groupSlotsByDate,
   isSlotBookable,
+  normalizeSelectedModes,
   type ConsultationMode,
   type SafeAppointment,
   type SafeSlot,
@@ -35,6 +39,7 @@ import {
   isValidObjectId,
   type PublicDoctor,
 } from "@/lib/doctor-directory";
+import { resolveDemoDoctorProfile } from "@/lib/demo-doctor-profile";
 import { initiateSslcommerzPaymentRequest } from "@/lib/payments";
 import { doctorDetailsRoute, routes } from "@/lib/routes";
 
@@ -135,8 +140,10 @@ function PatientBookingForm({
   const [selectedSlotId, setSelectedSlotId] = useState<string>(
     initialMatchingSlot?.id ?? "",
   );
-  const [selectedMode, setSelectedMode] = useState<ConsultationMode | null>(
-    initialMatchingSlot?.consultationModes[0] ?? null,
+  const [selectedModes, setSelectedModes] = useState<ConsultationMode[]>(
+    initialMatchingSlot?.consultationModes[0]
+      ? [initialMatchingSlot.consultationModes[0]]
+      : [],
   );
 
   const [patientName, setPatientName] = useState<string>(defaultPatientName);
@@ -157,16 +164,18 @@ function PatientBookingForm({
     ? (activeGroup.slots.find((slot) => slot.id === selectedSlotId) ?? null)
     : null;
 
-  const effectiveMode: ConsultationMode | null = selectedSlot
-    ? selectedMode && selectedSlot.consultationModes.includes(selectedMode)
-      ? selectedMode
-      : (selectedSlot.consultationModes[0] ?? null)
-    : null;
+  const effectiveModes: ConsultationMode[] = selectedSlot
+    ? normalizeSelectedModes(
+        selectedModes.filter((mode) =>
+          selectedSlot.consultationModes.includes(mode),
+        ),
+      )
+    : [];
 
   function handleDateChange(date: string) {
     setSelectedDate(date);
     setSelectedSlotId("");
-    setSelectedMode(null);
+    setSelectedModes([]);
     setFieldErrors((prev) => ({ ...prev, slot: undefined }));
     setSubmitError(null);
   }
@@ -174,16 +183,38 @@ function PatientBookingForm({
   function handleSlotSelect(slot: SafeSlot) {
     setSelectedDate(slot.date);
     setSelectedSlotId(slot.id);
-    setSelectedMode((current) =>
-      current && slot.consultationModes.includes(current)
-        ? current
-        : (slot.consultationModes[0] ?? null),
-    );
+    setSelectedModes((current) => {
+      const supported = normalizeSelectedModes(
+        current.filter((mode) => slot.consultationModes.includes(mode)),
+      );
+      if (supported.length > 0) {
+        return supported;
+      }
+      return slot.consultationModes[0] ? [slot.consultationModes[0]] : [];
+    });
     setFieldErrors((prev) => ({
       ...prev,
       slot: undefined,
       consultationMode: undefined,
     }));
+    setSubmitError(null);
+  }
+
+  function handleToggleMode(mode: ConsultationMode) {
+    if (!selectedSlot || !selectedSlot.consultationModes.includes(mode)) {
+      return;
+    }
+    setSelectedModes((current) => {
+      const supported = current.filter((item) =>
+        selectedSlot.consultationModes.includes(item),
+      );
+      const exists = supported.includes(mode);
+      const next = exists
+        ? supported.filter((item) => item !== mode)
+        : [...supported, mode];
+      return normalizeSelectedModes(next);
+    });
+    setFieldErrors((prev) => ({ ...prev, consultationMode: undefined }));
     setSubmitError(null);
   }
 
@@ -193,8 +224,17 @@ function PatientBookingForm({
     if (!selectedSlot) {
       errors.slot = "Please select an available time slot.";
     }
-    if (!effectiveMode) {
-      errors.consultationMode = "Please choose a consultation mode.";
+    if (effectiveModes.length === 0) {
+      errors.consultationMode =
+        "Please select at least one supported consultation mode.";
+    } else if (
+      selectedSlot &&
+      !effectiveModes.every((mode) =>
+        selectedSlot.consultationModes.includes(mode),
+      )
+    ) {
+      errors.consultationMode =
+        "One or more selected modes are not supported for this slot.";
     }
 
     const trimmedName = patientName.trim();
@@ -231,7 +271,11 @@ function PatientBookingForm({
     const errors = validate();
     setFieldErrors(errors);
 
-    if (Object.keys(errors).length > 0 || !selectedSlot || !effectiveMode) {
+    if (
+      Object.keys(errors).length > 0 ||
+      !selectedSlot ||
+      effectiveModes.length === 0
+    ) {
       return;
     }
 
@@ -246,10 +290,12 @@ function PatientBookingForm({
     setIsSubmitting(true);
 
     try {
+      const primaryMode = effectiveModes[0]!;
       const result = await createAppointmentRequest(fetchWithAuth, {
         operatorId: doctor.id,
         slotId: selectedSlot.id,
-        consultationMode: effectiveMode,
+        consultationMode: primaryMode,
+        consultationModes: effectiveModes,
         date: selectedSlot.date,
         startTime: selectedSlot.startTime,
         patientName: patientName.trim(),
@@ -279,9 +325,12 @@ function PatientBookingForm({
     }
   }
 
-  const displayedFee = selectedSlot
-    ? formatConsultationFee(selectedSlot.feeMinorUnits, selectedSlot.currency)
-    : formatConsultationFee(doctor.consultationFeeMinorUnits, doctor.currency);
+  const calculatedFeeMinorUnits =
+    calculateConsultationFeeMinorUnits(effectiveModes);
+  const displayedFee =
+    calculatedFeeMinorUnits !== null
+      ? formatBdtAmount(calculatedFeeMinorUnits)
+      : "—";
 
   return (
     <form
@@ -430,54 +479,54 @@ function PatientBookingForm({
               for that session.
             </p>
           ) : (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {selectedSlot.consultationModes.map((mode) => {
-                const isSelected = effectiveMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => {
-                      setSelectedMode(mode);
-                      setFieldErrors((prev) => ({
-                        ...prev,
-                        consultationMode: undefined,
-                      }));
-                    }}
-                    aria-pressed={isSelected}
-                    className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
-                      isSelected
-                        ? "border-primary bg-[#eef4ff] text-navy"
-                        : "border-[#dce6f7] bg-white text-slate-ink hover:border-primary/60"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+            <>
+              <p className="mt-1 text-[12px] text-[#58698b]">
+                Select one mode or both modes supported by this slot (Video: BDT
+                500 · In-Person: BDT 1,000 · Both: BDT 1,500).
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {selectedSlot.consultationModes.map((mode) => {
+                  const isSelected = effectiveModes.includes(mode);
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => handleToggleMode(mode)}
+                      aria-pressed={isSelected}
+                      className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                         isSelected
-                          ? "bg-primary text-white"
-                          : "bg-[#f2f6fc] text-primary"
+                          ? "border-primary bg-[#eef4ff] text-navy"
+                          : "border-[#dce6f7] bg-white text-slate-ink hover:border-primary/60"
                       }`}
                     >
-                      {mode === "video" ? (
-                        <Video size={18} aria-hidden="true" />
-                      ) : (
-                        <Building2 size={18} aria-hidden="true" />
-                      )}
-                    </span>
-                    <span>
-                      <span className="block text-[13px] font-bold">
-                        {formatConsultationModeLabel(mode)}
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                          isSelected
+                            ? "bg-primary text-white"
+                            : "bg-[#f2f6fc] text-primary"
+                        }`}
+                      >
+                        {mode === "video" ? (
+                          <Video size={18} aria-hidden="true" />
+                        ) : (
+                          <Building2 size={18} aria-hidden="true" />
+                        )}
                       </span>
-                      <span className="block text-[11px] text-[#58698b]">
-                        {mode === "video"
-                          ? "Online telehealth consultation"
-                          : "In-clinic specialist visit"}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-bold">
+                          {formatConsultationModeLabel(mode)}
+                        </span>
+                        <span className="block text-[11px] text-[#58698b]">
+                          {mode === "video"
+                            ? "Online telehealth · BDT 500"
+                            : "In-clinic specialist visit · BDT 1,000"}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
           {fieldErrors.consultationMode && (
             <p
@@ -703,8 +752,8 @@ function PatientBookingForm({
           )}
           <div className="flex items-center justify-between gap-2">
             <dt className="font-medium text-[#58698b]">Mode</dt>
-            <dd className="font-bold text-navy">
-              {effectiveMode ? formatConsultationModeLabel(effectiveMode) : "—"}
+            <dd className="text-right font-bold text-navy">
+              {formatConsultationModesLabel(effectiveModes)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-[#eaf0fa] pt-3">
@@ -768,15 +817,38 @@ export default function BookingClient({ doctorId }: BookingClientProps) {
     useState<SafeAppointment | null>(null);
 
   const normalizedId = doctorId.trim();
-  const isIdValid = isValidObjectId(normalizedId);
+  // Demo profiles use named slugs from @/lib/doctors, not MongoDB ObjectIds.
+  // Real specialist IDs keep the exact same ObjectId validation and API lookup.
+  const demoProfile = useMemo(
+    () => resolveDemoDoctorProfile(normalizedId),
+    [normalizedId],
+  );
+  const isDemoProfile = demoProfile !== null;
+  const isIdValid = isDemoProfile || isValidObjectId(normalizedId);
   const doctorKey = `${normalizedId}:${doctorRetry}`;
   const slotsKey = `${normalizedId}:${doctorRetry}:${slotRefresh}`;
 
-  const [doctorState, setDoctorState] = useState<DoctorLoadState | null>(null);
-  const [slotsState, setSlotsState] = useState<SlotsLoadState | null>(null);
+  const [doctorState, setDoctorState] = useState<DoctorLoadState | null>(() =>
+    demoProfile
+      ? {
+          key: doctorKey,
+          status: "success",
+          doctor: demoProfile.doctor,
+        }
+      : null,
+  );
+  const [slotsState, setSlotsState] = useState<SlotsLoadState | null>(() =>
+    demoProfile
+      ? {
+          key: slotsKey,
+          status: "success",
+          slots: demoProfile.slots,
+        }
+      : null,
+  );
 
   useEffect(() => {
-    if (!isIdValid) {
+    if (!isIdValid || isDemoProfile) {
       return;
     }
 
@@ -833,10 +905,10 @@ export default function BookingClient({ doctorId }: BookingClientProps) {
     return () => {
       controller.abort();
     };
-  }, [doctorKey, isIdValid, normalizedId]);
+  }, [doctorKey, isDemoProfile, isIdValid, normalizedId]);
 
   useEffect(() => {
-    if (!isIdValid) {
+    if (!isIdValid || isDemoProfile) {
       return;
     }
 
@@ -885,7 +957,7 @@ export default function BookingClient({ doctorId }: BookingClientProps) {
     return () => {
       controller.abort();
     };
-  }, [isIdValid, normalizedId, slotsKey]);
+  }, [isDemoProfile, isIdValid, normalizedId, slotsKey]);
 
   if (!isIdValid) {
     return (
@@ -1187,6 +1259,13 @@ export default function BookingClient({ doctorId }: BookingClientProps) {
           Reserve a live consultation slot with{" "}
           <strong className="font-bold text-navy">{doctor.name}</strong>.
         </p>
+        {isDemoProfile && (
+          <p className="mt-2 text-[12px] text-[#58698b]">
+            Demo profile: slot selection and consultation fees are illustrative.
+            Live appointment reservations require a verified specialist from the
+            directory.
+          </p>
+        )}
       </header>
 
       {isSlotsLoading ? (

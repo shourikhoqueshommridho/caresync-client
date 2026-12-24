@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -29,6 +29,7 @@ import {
 import {
   fetchAvailableSlotsRequest,
   formatConsultationModeLabel,
+  formatDoctorMinimumFeeLabel,
   formatSlotDateLabel,
   groupSlotsByDate,
   isSlotBookable,
@@ -38,14 +39,12 @@ import {
 import {
   fetchDoctorByIdRequest,
   fetchDoctorReviewsRequest,
-  formatConsultationFee,
   getDoctorInitials,
   isValidObjectId,
   type PublicDoctor,
   type PublicReview,
-  type SupportedCurrency,
 } from "@/lib/doctor-directory";
-import type { ConsultationInfo } from "@/lib/doctor-profile";
+import { resolveDemoDoctorProfile } from "@/lib/demo-doctor-profile";
 import { bookAppointmentRoute, departmentRoute, routes } from "@/lib/routes";
 
 interface DoctorDetailsClientProps {
@@ -131,29 +130,6 @@ function computeSlotDurationLabel(slots: SafeSlot[]): string | null {
   return min === max ? `${min} min` : `${min}–${max} min`;
 }
 
-function formatProfileFeeLabel(
-  consultationInfo: ConsultationInfo | undefined,
-  fallbackCurrency: SupportedCurrency,
-): string | null {
-  if (!consultationInfo) {
-    return null;
-  }
-  const currency = consultationInfo.consultationCurrency ?? fallbackCurrency;
-  if (consultationInfo.consultationFeeMinorUnits !== undefined) {
-    return formatConsultationFee(
-      consultationInfo.consultationFeeMinorUnits,
-      currency,
-    );
-  }
-  if (consultationInfo.consultationFee !== undefined) {
-    return formatConsultationFee(
-      Math.round(consultationInfo.consultationFee * 100),
-      currency,
-    );
-  }
-  return null;
-}
-
 interface FaqItem {
   id: string;
   question: string;
@@ -228,14 +204,45 @@ export default function DoctorDetailsClient({
   >("all");
 
   const normalizedId = doctorId.trim();
-  const isIdValid = isValidObjectId(normalizedId);
+  // Demo profiles use named slugs from @/lib/doctors, not MongoDB ObjectIds.
+  // Real specialist IDs keep the exact same ObjectId validation and API lookup.
+  const demoProfile = useMemo(
+    () => resolveDemoDoctorProfile(normalizedId),
+    [normalizedId],
+  );
+  const isDemoProfile = demoProfile !== null;
+  const isIdValid = isDemoProfile || isValidObjectId(normalizedId);
   const doctorRequestKey = `${normalizedId}:${retryCount}`;
   const slotsRequestKey = `${normalizedId}:${retryCount}:${slotRetryCount}`;
 
-  const [doctorState, setDoctorState] = useState<DoctorLoadState | null>(null);
-  const [slotsState, setSlotsState] = useState<SlotsLoadState | null>(null);
+  const [doctorState, setDoctorState] = useState<DoctorLoadState | null>(() =>
+    demoProfile
+      ? {
+          key: doctorRequestKey,
+          status: "success",
+          doctor: demoProfile.doctor,
+        }
+      : null,
+  );
+  const [slotsState, setSlotsState] = useState<SlotsLoadState | null>(() =>
+    demoProfile
+      ? {
+          key: slotsRequestKey,
+          status: "success",
+          slots: demoProfile.slots,
+        }
+      : null,
+  );
   const [reviewsState, setReviewsState] = useState<ReviewsLoadState | null>(
-    null,
+    () =>
+      demoProfile
+        ? {
+            key: doctorRequestKey,
+            status: "success",
+            reviews: [],
+            total: 0,
+          }
+        : null,
   );
 
   // Build back-to-directory href preserving any query parameters passed along.
@@ -245,7 +252,7 @@ export default function DoctorDetailsClient({
     : routes.specialistSearch;
 
   useEffect(() => {
-    if (!isIdValid) {
+    if (!isIdValid || isDemoProfile) {
       return;
     }
 
@@ -302,10 +309,10 @@ export default function DoctorDetailsClient({
     return () => {
       controller.abort();
     };
-  }, [doctorRequestKey, isIdValid, normalizedId]);
+  }, [doctorRequestKey, isDemoProfile, isIdValid, normalizedId]);
 
   useEffect(() => {
-    if (!isIdValid) {
+    if (!isIdValid || isDemoProfile) {
       return;
     }
 
@@ -354,10 +361,10 @@ export default function DoctorDetailsClient({
     return () => {
       controller.abort();
     };
-  }, [isIdValid, normalizedId, slotsRequestKey]);
+  }, [isDemoProfile, isIdValid, normalizedId, slotsRequestKey]);
 
   useEffect(() => {
-    if (!isIdValid) {
+    if (!isIdValid || isDemoProfile) {
       return;
     }
 
@@ -406,7 +413,7 @@ export default function DoctorDetailsClient({
     return () => {
       controller.abort();
     };
-  }, [doctorRequestKey, isIdValid, normalizedId]);
+  }, [doctorRequestKey, isDemoProfile, isIdValid, normalizedId]);
 
   if (!isIdValid) {
     return (
@@ -537,11 +544,17 @@ export default function DoctorDetailsClient({
   const { doctor } = doctorState;
   const profile = doctor.professionalProfile;
   const bookingHref = bookAppointmentRoute(doctor.id);
-  // Keep authoritative base consultation fee from the doctor record; never override with profile fee.
-  const feeLabel = formatConsultationFee(
-    doctor.consultationFeeMinorUnits,
-    doctor.currency,
+  const isSlotsLoading = !slotsState || slotsState.key !== slotsRequestKey;
+  const availableSlots =
+    slotsState && slotsState.key === slotsRequestKey && slotsState.status === "success"
+      ? slotsState.slots
+      : [];
+  const uniqueModes = Array.from(
+    new Set(availableSlots.flatMap((slot) => slot.consultationModes)),
   );
+  // Display authoritative mode-based minimum fee derived from live available slot modes.
+  // Never display the informational professional profile fee as the booking fee.
+  const feeLabel = formatDoctorMinimumFeeLabel(uniqueModes);
   const initials = getDoctorInitials(doctor.name);
 
   const displayedBiography = profile?.biography?.trim() || doctor.bio?.trim() || "";
@@ -561,10 +574,6 @@ export default function DoctorDetailsClient({
         hospitalInfo.position),
   );
   const profileConsultation = profile?.consultationInfo;
-  const profileFeeLabel = formatProfileFeeLabel(
-    profileConsultation,
-    doctor.currency,
-  );
   const profileModes = profileConsultation?.consultationModes ?? [];
   const profileDurationLabel =
     profileConsultation?.consultationDuration !== undefined
@@ -574,14 +583,6 @@ export default function DoctorDetailsClient({
     ? formatReviewDate(profile.verifiedAt)
     : "";
 
-  const isSlotsLoading = !slotsState || slotsState.key !== slotsRequestKey;
-  const availableSlots =
-    slotsState && slotsState.key === slotsRequestKey && slotsState.status === "success"
-      ? slotsState.slots
-      : [];
-  const uniqueModes = Array.from(
-    new Set(availableSlots.flatMap((slot) => slot.consultationModes)),
-  );
   const filteredSlots =
     selectedModeFilter === "all"
       ? availableSlots
@@ -668,6 +669,11 @@ export default function DoctorDetailsClient({
               />
               Verified specialist
             </span>
+            {isDemoProfile && (
+              <span className="absolute bottom-3 left-3 inline-flex items-center rounded-full border border-white/90 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#58698b] shadow-sm">
+                Demo profile
+              </span>
+            )}
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col">
@@ -994,16 +1000,10 @@ export default function DoctorDetailsClient({
                   </p>
                   <p className="mt-0.5 text-[14px] font-bold text-navy">
                     {feeLabel}
-                    {doctor.consultationFeeMinorUnits !== undefined && (
-                      <span className="text-[12px] font-medium text-[#58698b]">
-                        {" "}
-                        / session
-                      </span>
-                    )}
                   </p>
-                  {profileFeeLabel && (
+                  {uniqueModes.length > 0 && (
                     <p className="mt-1 text-[11px] leading-snug text-[#58698b]">
-                      Profile fee (informational): {profileFeeLabel}. The authoritative fee is confirmed from your selected slot.
+                      Video: BDT 500 · In-Person: BDT 1,000 · Both: BDT 1,500.
                     </p>
                   )}
                 </div>
