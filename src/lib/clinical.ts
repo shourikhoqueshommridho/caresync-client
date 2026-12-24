@@ -1,5 +1,6 @@
+import type { AuthFetchFn, PaginationMeta } from "@/lib/admin";
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/lib/auth";
-import type { AuthFetchFn, BookingApiResult, PaginationMeta } from "@/lib/booking";
+import type { BookingApiResult } from "@/lib/booking";
 
 export interface PrescriptionMedicine {
   name: string;
