@@ -25,11 +25,12 @@ export type ProfileApiResult<T> =
   | { ok: true; message: string; data: T }
   | { ok: false; status: number; code?: string; message: string };
 
-export type ImgBBUploadResult =
-  | { ok: true; url: string }
-  | { ok: false; message: string };
+export type AllowedProfileImageMimeType =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp";
 
-export const MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
@@ -39,19 +40,6 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
 ]);
 
 const ALLOWED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
-
-interface ImgBBApiResponse {
-  success?: boolean;
-  status?: number;
-  data?: {
-    url?: string;
-    display_url?: string;
-  };
-  error?: {
-    message?: string;
-    code?: number;
-  };
-}
 
 /**
  * Validates that an external image URL uses http: or https: and fits within
@@ -87,9 +75,62 @@ export function validateProfileImageFile(file: File): string | null {
     return "The selected file is empty. Please choose another image.";
   }
   if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-    return "Image size exceeds the 5 MB limit. Please select a smaller image.";
+    return "Image size exceeds the 2 MB limit. Please select a smaller image.";
   }
   return null;
+}
+
+function resolveAvatarMimeType(file: File): AllowedProfileImageMimeType | null {
+  const normalizedType = file.type.trim().toLowerCase();
+  if (normalizedType === "image/jpeg" || normalizedType === "image/jpg") {
+    return "image/jpeg";
+  }
+  if (normalizedType === "image/png") {
+    return "image/png";
+  }
+  if (normalizedType === "image/webp") {
+    return "image/webp";
+  }
+
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) {
+    return "image/jpeg";
+  }
+  if (lowerName.endsWith(".png")) {
+    return "image/png";
+  }
+  if (lowerName.endsWith(".webp")) {
+    return "image/webp";
+  }
+  return null;
+}
+
+function readFileAsRawBase64(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== "string") {
+        reject(new Error("Could not read image file."));
+        return;
+      }
+      const commaIndex = result.indexOf(",");
+      if (commaIndex === -1) {
+        reject(new Error("Invalid encoded image data."));
+        return;
+      }
+      const base64 = result.slice(commaIndex + 1).trim();
+      if (!base64) {
+        reject(new Error("Selected image file is empty."));
+        return;
+      }
+      resolve(base64);
+    };
+    reader.onerror = () => {
+      reject(new Error("Could not read the selected image file."));
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 async function parseJsonSafe<T>(response: Response): Promise<T | null> {
@@ -105,57 +146,89 @@ async function parseJsonSafe<T>(response: Response): Promise<T | null> {
 }
 
 /**
- * Uploads an image file directly to ImgBB using NEXT_PUBLIC_IMGBB_API_KEY.
- * Never sets a manual Content-Type header for FormData and never logs secrets.
+ * Uploads and saves the authenticated user's profile picture via the backend's
+ * POST /api/profile/me/avatar endpoint (ImgBB credentials remain server-only).
  */
-export async function uploadImageToImgBB(
+export async function uploadMyProfileAvatarRequest(
+  fetchWithAuth: AuthFetchFn,
   file: File,
-): Promise<ImgBBUploadResult> {
-  const apiKey = process.env.NEXT_PUBLIC_IMGBB_API_KEY?.trim();
-  if (!apiKey) {
+): Promise<ProfileApiResult<SelfProfile>> {
+  const validationError = validateProfileImageFile(file);
+  if (validationError) {
     return {
       ok: false,
-      message:
-        "Image upload is not configured (missing NEXT_PUBLIC_IMGBB_API_KEY).",
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: validationError,
     };
   }
 
-  const formData = new FormData();
-  formData.append("image", file);
+  const mimeType = resolveAvatarMimeType(file);
+  if (!mimeType) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_IMAGE_FORMAT",
+      message: "Invalid file format. Please select a JPG, JPEG, PNG, or WebP image.",
+    };
+  }
 
+  let imageBase64: string;
   try {
-    const response = await fetch(
-      `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        body: formData,
-      },
-    );
-
-    const body = await parseJsonSafe<ImgBBApiResponse>(response);
-
-    if (!response.ok || !body?.success) {
-      const errorMessage =
-        body?.error?.message && typeof body.error.message === "string"
-          ? body.error.message
-          : "ImgBB could not process this image. Please try again.";
-      return { ok: false, message: errorMessage };
-    }
-
-    const hostedUrl = body.data?.url ?? body.data?.display_url;
-    if (!isSafeHttpUrl(hostedUrl)) {
-      return {
-        ok: false,
-        message: "ImgBB returned an invalid or unsupported image URL.",
-      };
-    }
-
-    return { ok: true, url: hostedUrl.trim() };
+    imageBase64 = await readFileAsRawBase64(file);
   } catch {
     return {
       ok: false,
+      status: 400,
+      code: "FILE_READ_ERROR",
+      message: "Could not read the selected image file. Please try again.",
+    };
+  }
+
+  try {
+    const response = await fetchWithAuth("/api/profile/me/avatar", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        imageBase64,
+        mimeType,
+        fileName: file.name,
+      }),
+    });
+
+    const body = await parseJsonSafe<
+      ApiSuccessResponse<SelfProfile> | ApiErrorResponse
+    >(response);
+
+    if (!response.ok || !body || !body.success || !body.data?.id) {
+      return {
+        ok: false,
+        status: response.status,
+        code: body && !body.success ? body.error?.code : undefined,
+        message:
+          body && typeof body.message === "string"
+            ? body.message
+            : response.status === 401
+              ? "Your session has expired. Please sign in again."
+              : response.status === 413
+                ? "Image size exceeds the 2 MB limit. Please select a smaller image."
+                : response.status === 429
+                  ? "Too many upload attempts. Please wait and try again."
+                  : response.status === 503
+                    ? "Image upload is temporarily unavailable on the server."
+                    : "Could not upload and save your profile picture.",
+      };
+    }
+
+    return { ok: true, message: body.message, data: body.data };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
       message:
-        "Network error while uploading image to ImgBB. Please check your connection and try again.",
+        "Network error while uploading your profile picture. Please check your connection and try again.",
     };
   }
 }

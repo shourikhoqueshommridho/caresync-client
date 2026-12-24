@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  BadgeCheck,
   BarChart3,
   CalendarClock,
   CalendarDays,
@@ -26,6 +27,7 @@ import DashboardShell, { type DashboardNavItem } from "./DashboardShell";
 import OperatorAnalyticsSection from "./OperatorAnalyticsSection";
 import OperatorAppointmentsSection from "./OperatorAppointmentsSection";
 import OperatorDepartmentSection from "./OperatorDepartmentSection";
+import OperatorProfessionalProfileSection from "./OperatorProfessionalProfileSection";
 import OperatorProfileAvatarSection from "./OperatorProfileAvatarSection";
 import OperatorSlotsSection from "./OperatorSlotsSection";
 
@@ -34,7 +36,8 @@ type OperatorSection =
   | "slots"
   | "appointments"
   | "earnings"
-  | "profile";
+  | "profile"
+  | "professionalProfile";
 
 interface OverviewMetricsState {
   key: string;
@@ -159,6 +162,7 @@ export default function OperatorDashboardClient() {
       disabled: !isApproved,
     },
     { id: "profile", label: "Operator Profile", icon: UserRound },
+    { id: "professionalProfile", label: "Professional Profile", icon: BadgeCheck },
   ];
 
   const badgeLabel = isApproved
@@ -538,6 +542,10 @@ export default function OperatorDashboardClient() {
             <OperatorDepartmentSection />
           </dl>
         </section>
+      )}
+
+      {section === "professionalProfile" && (
+        <OperatorProfessionalProfileSection />
       )}
     </DashboardShell>
   );

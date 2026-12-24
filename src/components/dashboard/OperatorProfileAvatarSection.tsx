@@ -6,7 +6,6 @@ import {
   Camera,
   CheckCircle2,
   Loader2,
-  RefreshCw,
   Upload,
   X,
 } from "lucide-react";
@@ -14,8 +13,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import UserAvatar from "@/components/UserAvatar";
 import {
   isSafeHttpUrl,
-  updateMyProfileAvatarRequest,
-  uploadImageToImgBB,
+  uploadMyProfileAvatarRequest,
   validateProfileImageFile,
 } from "@/lib/profile";
 
@@ -26,7 +24,7 @@ interface OperatorProfileAvatarSectionProps {
   onSaved?: () => void;
 }
 
-type UploadStage = "idle" | "uploading-imgbb" | "saving-profile";
+type UploadStage = "idle" | "uploading";
 
 export default function OperatorProfileAvatarSection({
   isApproved,
@@ -39,9 +37,6 @@ export default function OperatorProfileAvatarSection({
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  // If ImgBB succeeds but PATCH /api/profile/me fails, retain the hosted URL
-  // so retrying Save does not re-upload the image unnecessarily.
-  const [pendingHostedUrl, setPendingHostedUrl] = useState<string | null>(null);
   const [uploadStage, setUploadStage] = useState<UploadStage>("idle");
   const [toast, setToast] = useState<{
     type: "success" | "error";
@@ -66,7 +61,6 @@ export default function OperatorProfileAvatarSection({
   function clearSelection() {
     setSelectedFile(null);
     setPreviewUrl(null);
-    setPendingHostedUrl(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -87,49 +81,24 @@ export default function OperatorProfileAvatarSection({
     const objectUrl = URL.createObjectURL(file);
     setSelectedFile(file);
     setPreviewUrl(objectUrl);
-    setPendingHostedUrl(null);
   }
 
   async function handleUploadAndSave() {
-    if (uploadStage !== "idle" || (!selectedFile && !pendingHostedUrl)) {
+    if (uploadStage !== "idle" || !selectedFile) {
       return;
     }
 
     setToast(null);
+    setUploadStage("uploading");
 
     try {
-      let hostedUrl = pendingHostedUrl;
-
-      if (!hostedUrl && selectedFile) {
-        setUploadStage("uploading-imgbb");
-        const uploadResult = await uploadImageToImgBB(selectedFile);
-        if (!uploadResult.ok) {
-          setToast({ type: "error", message: uploadResult.message });
-          return;
-        }
-        hostedUrl = uploadResult.url;
-        setPendingHostedUrl(hostedUrl);
-      }
-
-      if (!hostedUrl) {
-        setToast({
-          type: "error",
-          message: "No hosted image URL available to save.",
-        });
-        return;
-      }
-
-      setUploadStage("saving-profile");
-      const saveResult = await updateMyProfileAvatarRequest(
+      const uploadResult = await uploadMyProfileAvatarRequest(
         fetchWithAuth,
-        hostedUrl,
+        selectedFile,
       );
 
-      if (!saveResult.ok) {
-        setToast({
-          type: "error",
-          message: `${saveResult.message} Your uploaded image is ready — click Retry Save to try saving again without re-uploading.`,
-        });
+      if (!uploadResult.ok) {
+        setToast({ type: "error", message: uploadResult.message });
         return;
       }
 
@@ -187,7 +156,7 @@ export default function OperatorProfileAvatarSection({
             </h3>
             <p className="mt-0.5 text-[12px] text-slate-ink">
               {isApproved
-                ? "Upload a JPG, JPEG, PNG, or WebP image (max 5 MB). Saved pictures appear across your dashboard and navigation bar."
+                ? "Upload a JPG, JPEG, PNG, or WebP image (max 2 MB). Saved pictures appear across your dashboard and navigation bar."
                 : "Profile picture uploads are enabled for approved operator accounts."}
             </p>
           </div>
@@ -214,7 +183,7 @@ export default function OperatorProfileAvatarSection({
                 {selectedFile ? "Change Picture" : "Select Picture"}
               </button>
 
-              {(selectedFile || pendingHostedUrl) && (
+              {selectedFile && (
                 <>
                   <button
                     type="button"
@@ -229,14 +198,7 @@ export default function OperatorProfileAvatarSection({
                           className="animate-spin"
                           aria-hidden="true"
                         />
-                        {uploadStage === "uploading-imgbb"
-                          ? "Uploading image…"
-                          : "Saving profile…"}
-                      </>
-                    ) : pendingHostedUrl ? (
-                      <>
-                        <RefreshCw size={14} aria-hidden="true" />
-                        Retry Save
+                        Uploading &amp; saving…
                       </>
                     ) : (
                       <>
@@ -262,9 +224,9 @@ export default function OperatorProfileAvatarSection({
 
           {selectedFile && !toast && (
             <p className="text-[11px] font-medium text-[#58698b]">
-              Selected: <span className="font-semibold text-navy">{selectedFile.name}</span>{" "}
+              Selected:{" "}
+              <span className="font-semibold text-navy">{selectedFile.name}</span>{" "}
               ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
-              {pendingHostedUrl ? " · Uploaded, awaiting backend save" : ""}
             </p>
           )}
         </div>

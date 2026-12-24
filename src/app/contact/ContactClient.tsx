@@ -7,12 +7,12 @@ import {
   AlertTriangle,
   ArrowRight,
   CalendarCheck,
+  CheckCircle2,
   ChevronDown,
   Clock,
   CreditCard,
   Headphones,
   HelpCircle,
-  Info,
   Loader2,
   Mail,
   MapPin,
@@ -22,10 +22,14 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import {
+  submitContactMessageRequest,
+  type ContactCategory,
+} from "@/lib/contact";
 import { routes } from "@/lib/routes";
 
 interface SupportCategory {
-  id: string;
+  id: ContactCategory;
   label: string;
   description: string;
   defaultSubject: string;
@@ -36,7 +40,7 @@ interface SupportCategory {
 
 const supportCategories: readonly SupportCategory[] = [
   {
-    id: "appointment",
+    id: "APPOINTMENT_SUPPORT",
     label: "Appointment Support",
     description: "Booking questions, slot availability, cancellations, or rescheduling guidance.",
     defaultSubject: "Appointment Support",
@@ -45,7 +49,7 @@ const supportCategories: readonly SupportCategory[] = [
     iconColor: "text-primary",
   },
   {
-    id: "payment",
+    id: "PAYMENT_ISSUES",
     label: "Payment Issues",
     description: "SSLCommerz checkout status, pending BDT transactions, or payment verification.",
     defaultSubject: "Payment Issue",
@@ -54,7 +58,7 @@ const supportCategories: readonly SupportCategory[] = [
     iconColor: "text-emerald-600",
   },
   {
-    id: "technical",
+    id: "TECHNICAL_SUPPORT",
     label: "Technical Support",
     description: "Account access, login restoration, dashboard errors, or avatar upload issues.",
     defaultSubject: "Technical Support",
@@ -63,7 +67,7 @@ const supportCategories: readonly SupportCategory[] = [
     iconColor: "text-amber-600",
   },
   {
-    id: "general",
+    id: "GENERAL_INQUIRY",
     label: "General Inquiry",
     description: "Platform information, operator onboarding, department listings, or feedback.",
     defaultSubject: "General Inquiry",
@@ -154,6 +158,13 @@ interface FormErrors {
   message?: string;
 }
 
+const INITIAL_VALUES: FormValues = {
+  fullName: "",
+  email: "",
+  subject: "",
+  message: "",
+};
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateForm(values: FormValues): FormErrors {
@@ -171,6 +182,8 @@ function validateForm(values: FormValues): FormErrors {
 
   if (!trimmedEmail) {
     errors.email = "Please enter your email address.";
+  } else if (trimmedEmail.length > 254) {
+    errors.email = "Email address cannot exceed 254 characters.";
   } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
     errors.email = "Please enter a valid email address.";
   }
@@ -191,18 +204,14 @@ function validateForm(values: FormValues): FormErrors {
 }
 
 export default function ContactClient() {
-  const [selectedCategory, setSelectedCategory] = useState<string>("general");
-  const [values, setValues] = useState<FormValues>({
-    fullName: "",
-    email: "",
-    subject: "",
-    message: "",
-  });
+  const [selectedCategory, setSelectedCategory] = useState<ContactCategory>("GENERAL_INQUIRY");
+  const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusNotice, setStatusNotice] = useState<{
-    type: "error" | "unavailable";
+    type: "success" | "error";
     message: string;
+    referenceId?: string;
   } | null>(null);
   const [openFaqId, setOpenFaqId] = useState<string | null>(faqItems[0]?.id ?? null);
 
@@ -210,7 +219,9 @@ export default function ContactClient() {
     setSelectedCategory(category.id);
     setValues((current) => ({ ...current, subject: category.defaultSubject }));
     setErrors((current) => ({ ...current, subject: undefined }));
-    setStatusNotice(null);
+    if (statusNotice) {
+      setStatusNotice(null);
+    }
   }
 
   function handleFieldChange(field: keyof FormValues, value: string) {
@@ -223,7 +234,7 @@ export default function ContactClient() {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) return;
 
@@ -241,14 +252,34 @@ export default function ContactClient() {
     setIsSubmitting(true);
     setStatusNotice(null);
 
-    // No backend contact/support ticket API exists yet in caresync-server.
-    // Never mock or claim successful delivery; inform the user honestly.
-    setStatusNotice({
-      type: "unavailable",
-      message:
-        "Your message passed client-side validation, but it was not sent because CareSync does not currently have a live backend contact submission endpoint configured. Please do not share sensitive medical data here.",
-    });
-    setIsSubmitting(false);
+    try {
+      const result = await submitContactMessageRequest({
+        fullName: values.fullName,
+        email: values.email,
+        subject: values.subject,
+        message: values.message,
+        category: selectedCategory,
+      });
+
+      if (!result.ok) {
+        setStatusNotice({
+          type: "error",
+          message: result.message,
+        });
+        return;
+      }
+
+      // Reset form only after backend confirms database persistence (HTTP 201 + success: true).
+      setValues(INITIAL_VALUES);
+      setSelectedCategory("GENERAL_INQUIRY");
+      setStatusNotice({
+        type: "success",
+        message: result.message,
+        referenceId: result.data.id,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -334,7 +365,7 @@ export default function ContactClient() {
               How Can We Assist You?
             </h2>
             <p className="mt-1.5 text-sm text-slate-ink">
-              Select a category to pre-fill your message subject in the form below.
+              Select a category to tag your inquiry and pre-fill your subject in the form below.
             </p>
           </div>
 
@@ -413,26 +444,24 @@ export default function ContactClient() {
 
           {/* Contact Form */}
           <div className="card-surface rounded-3xl p-6 sm:p-8 lg:col-span-7">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="contact-form-heading"
-                  className="text-xl font-extrabold text-navy sm:text-2xl"
-                >
-                  Send a Support Message
-                </h2>
-                <p className="mt-1 text-sm text-slate-ink">
-                  All fields are required. Please avoid including sensitive medical records or
-                  account passwords.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
-                <Info size={13} aria-hidden="true" />
-                Submission API Not Configured
-              </span>
+            <div>
+              <h2
+                id="contact-form-heading"
+                className="text-xl font-extrabold text-navy sm:text-2xl"
+              >
+                Send a Support Message
+              </h2>
+              <p className="mt-1 text-sm text-slate-ink">
+                All fields are required. Please avoid including sensitive medical records or
+                account passwords.
+              </p>
             </div>
 
-            <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
+            <form
+              onSubmit={(event) => void handleSubmit(event)}
+              noValidate
+              className="mt-6 space-y-5"
+            >
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                   <label
@@ -569,25 +598,40 @@ export default function ContactClient() {
 
               {statusNotice && (
                 <div
-                  role="alert"
+                  role={statusNotice.type === "error" ? "alert" : "status"}
                   className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13px] font-medium ${
-                    statusNotice.type === "error"
-                      ? "border-rose-200 bg-rose-50 text-rose-800"
-                      : "border-amber-200 bg-amber-50 text-amber-900"
+                    statusNotice.type === "success"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                      : "border-rose-200 bg-rose-50 text-rose-800"
                   }`}
                 >
-                  {statusNotice.type === "error" ? (
-                    <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {statusNotice.type === "success" ? (
+                    <CheckCircle2
+                      size={17}
+                      className="mt-0.5 shrink-0 text-emerald-600"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <Info size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
                   )}
-                  <span>{statusNotice.message}</span>
+                  <div>
+                    <p>{statusNotice.message}</p>
+                    {statusNotice.referenceId && (
+                      <p className="mt-1 text-xs font-semibold text-emerald-800">
+                        Reference ID: <span className="font-mono">{statusNotice.referenceId}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <p className="text-xs text-slate-ink">
-                  Validation runs locally; live delivery requires a backend support endpoint.
+                  Category:{" "}
+                  <span className="font-bold text-navy">
+                    {supportCategories.find((c) => c.id === selectedCategory)?.label ??
+                      "General Inquiry"}
+                  </span>
                 </p>
                 <button
                   type="submit"
@@ -597,12 +641,12 @@ export default function ContactClient() {
                   {isSubmitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                      Validating…
+                      Sending…
                     </>
                   ) : (
                     <>
                       <Send size={15} aria-hidden="true" />
-                      Validate &amp; Submit
+                      Send Message
                     </>
                   )}
                 </button>

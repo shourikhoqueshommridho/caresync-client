@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  BadgeCheck,
   Building2,
   CheckCircle2,
   ChevronLeft,
@@ -31,9 +32,11 @@ import {
   type AdminRevenueByCurrency,
   type PaginationMeta,
 } from "@/lib/admin";
+import { listDoctorVerificationsRequest } from "@/lib/admin-doctor-verifications";
 import type { OperatorApprovalStatus, SafeUser } from "@/lib/auth";
 import { formatConsultationFee } from "@/lib/doctor-directory";
 import AdminDepartmentsSection from "./AdminDepartmentsSection";
+import AdminDoctorVerificationsSection from "./AdminDoctorVerificationsSection";
 import AdminTransactionsSection from "./AdminTransactionsSection";
 import AdminUsersSection from "./AdminUsersSection";
 import DashboardShell, { type DashboardNavItem } from "./DashboardShell";
@@ -42,6 +45,7 @@ import OperatorProfileAvatarSection from "./OperatorProfileAvatarSection";
 type AdminSection =
   | "overview"
   | "approvals"
+  | "doctorVerifications"
   | "users"
   | "departments"
   | "transactions"
@@ -68,6 +72,7 @@ const STATUS_TABS: readonly {
 const navItems: readonly DashboardNavItem<AdminSection>[] = [
   { id: "overview", label: "Platform Overview", icon: LayoutDashboard },
   { id: "approvals", label: "Operator Approvals", icon: UserCheck },
+  { id: "doctorVerifications", label: "Doctor Verifications", icon: BadgeCheck },
   { id: "users", label: "User Management", icon: Users },
   { id: "departments", label: "Departments", icon: Building2 },
   { id: "transactions", label: "Transactions", icon: CreditCard },
@@ -155,6 +160,10 @@ export default function AdminDashboardClient() {
     APPROVED: null,
     REJECTED: null,
   });
+  // Separate from operator account approval counts.
+  const [pendingDoctorVerifications, setPendingDoctorVerifications] = useState<
+    number | null
+  >(null);
   const [pendingPreview, setPendingPreview] = useState<SafeUser[]>([]);
   const [totalUsersCount, setTotalUsersCount] = useState<number | null>(null);
   const [departmentsCount, setDepartmentsCount] = useState<number | null>(null);
@@ -200,6 +209,7 @@ export default function AdminDashboardClient() {
         usersResult,
         departmentsResult,
         paymentsResult,
+        doctorVerificationsResult,
       ] = await Promise.all([
         listOperatorsRequest(fetchWithAuth, {
           status: "PENDING",
@@ -223,6 +233,11 @@ export default function AdminDashboardClient() {
           includeInactive: true,
         }),
         listAdminPaymentsRequest(fetchWithAuth, { page: 1, limit: 5 }),
+        listDoctorVerificationsRequest(fetchWithAuth, {
+          status: "PENDING",
+          page: 1,
+          limit: 1,
+        }),
       ]);
 
       setStatusCounts({
@@ -230,6 +245,11 @@ export default function AdminDashboardClient() {
         APPROVED: approvedResult.ok ? approvedResult.data.pagination.total : null,
         REJECTED: rejectedResult.ok ? rejectedResult.data.pagination.total : null,
       });
+      setPendingDoctorVerifications(
+        doctorVerificationsResult.ok
+          ? doctorVerificationsResult.data.pagination.total
+          : null,
+      );
       setTotalUsersCount(usersResult.ok ? usersResult.data.pagination.total : null);
       setDepartmentsCount(
         departmentsResult.ok ? departmentsResult.data.pagination.total : null,
@@ -380,13 +400,23 @@ export default function AdminDashboardClient() {
       roleBadgeClassName="bg-indigo-50 text-indigo-700"
       sidebarAccentClassName="bg-gradient-to-b from-[#111936] to-[#0a1026]"
       activeItemClassName="bg-indigo-600 text-white shadow-sm"
-      navItems={navItems.map((item) =>
-        item.id === "approvals" &&
-        statusCounts.PENDING !== null &&
-        statusCounts.PENDING > 0
-          ? { ...item, badge: String(statusCounts.PENDING) }
-          : item,
-      )}
+      navItems={navItems.map((item) => {
+        if (
+          item.id === "approvals" &&
+          statusCounts.PENDING !== null &&
+          statusCounts.PENDING > 0
+        ) {
+          return { ...item, badge: String(statusCounts.PENDING) };
+        }
+        if (
+          item.id === "doctorVerifications" &&
+          pendingDoctorVerifications !== null &&
+          pendingDoctorVerifications > 0
+        ) {
+          return { ...item, badge: String(pendingDoctorVerifications) };
+        }
+        return item;
+      })}
       activeSection={section}
       onSelectSection={setSection}
     >
@@ -914,6 +944,14 @@ export default function AdminDashboardClient() {
             </div>
           )}
         </section>
+      )}
+
+      {section === "doctorVerifications" && (
+        <AdminDoctorVerificationsSection
+          fetchWithAuth={fetchWithAuth}
+          onNotice={setNotice}
+          onDataChanged={() => setReloadTick((prev) => prev + 1)}
+        />
       )}
 
       {section === "users" && (

@@ -4,6 +4,7 @@ import {
   type ApiSuccessResponse,
 } from "./auth";
 import type { PaginationMeta } from "./admin";
+import type { PublicProfessionalProfile } from "./doctor-profile";
 
 export const DOCTOR_SORT_VALUES = [
   "name",
@@ -35,6 +36,8 @@ export interface PublicDoctor {
   specialties: string[];
   consultationFeeMinorUnits?: number;
   currency: SupportedCurrency;
+  /** Present only when the doctor has an Admin-approved professional profile snapshot. */
+  professionalProfile?: PublicProfessionalProfile;
   createdAt: string;
 }
 
