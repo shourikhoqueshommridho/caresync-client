@@ -82,26 +82,36 @@ interface ContactDetail {
   value: string;
   note: string;
   icon: LucideIcon;
+  href?: string;
+  external?: boolean;
+  ariaLabel?: string;
 }
 
 const contactDetails: readonly ContactDetail[] = [
   {
     label: "Support Email",
-    value: "[Configure verified support email]",
-    note: "Official email address not yet configured in environment settings.",
+    value: "shourikshommridho@gmail.com",
+    note: "Opens your default email application with the address prefilled.",
     icon: Mail,
+    href: "mailto:shourikshommridho@gmail.com",
+    ariaLabel: "Email CareSync support at shourikshommridho@gmail.com",
   },
   {
     label: "Support Phone",
-    value: "[Configure verified support phone]",
-    note: "Official helpline number not yet configured.",
+    value: "01611820485",
+    note: "Call directly from a supported phone or calling app.",
     icon: Phone,
+    href: "tel:+8801611820485",
+    ariaLabel: "Call CareSync support at 01611820485",
   },
   {
     label: "Office Address",
-    value: "[Configure verified office address]",
-    note: "Verified clinic or headquarters address not yet provided.",
+    value: "Uttara Sector 12, Dhaka",
+    note: "Opens the location in Google Maps in a new tab.",
     icon: MapPin,
+    href: "https://www.google.com/maps/search/?api=1&query=Uttara%20Sector%2012%2C%20Dhaka",
+    external: true,
+    ariaLabel: "View Uttara Sector 12, Dhaka on Google Maps (opens in a new tab)",
   },
   {
     label: "Support Availability",
@@ -416,13 +426,12 @@ export default function ContactClient() {
                 Contact Information
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-ink">
-                Official contact channels are marked as configurable placeholders until verified
-                CareSync support details are added.
+                Reach CareSync directly using the email, phone number, or office address below.
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              {contactDetails.map(({ label, value, note, icon: Icon }) => (
+              {contactDetails.map(({ label, value, note, icon: Icon, href, external, ariaLabel }) => (
                 <div
                   key={label}
                   className="card-surface flex items-start gap-3.5 rounded-2xl p-4 sm:p-5"
@@ -434,7 +443,18 @@ export default function ContactClient() {
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-ink">
                       {label}
                     </p>
-                    <p className="mt-0.5 break-words text-sm font-extrabold text-navy">{value}</p>
+                    {href ? (
+                      <a
+                        href={href}
+                        aria-label={ariaLabel}
+                        {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                        className="mt-0.5 inline-block break-words rounded-sm text-sm font-extrabold text-navy underline decoration-transparent underline-offset-4 transition-colors hover:text-primary hover:decoration-primary focus-visible:text-primary focus-visible:underline focus-visible:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+                      >
+                        {value}
+                      </a>
+                    ) : (
+                      <p className="mt-0.5 break-words text-sm font-extrabold text-navy">{value}</p>
+                    )}
                     <p className="mt-1 text-xs text-slate-ink/85">{note}</p>
                   </div>
                 </div>
