@@ -60,15 +60,13 @@ CareSync streamlines specialist discovery and telehealth consultation scheduling
 
 ## Demo Login Credentials
 
-These credentials are provided for evaluator/demo access. Password placeholders remain in place until dedicated temporary demo passwords are configured:
+These accounts are provided for evaluator testing and demo access across CareSync's three user roles:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| **Admin** | `shourikshommridho@gmail.com` | `[Temporary demo password]` |
-| **Operator / Doctor** | `azharulh506@gmail.com` | `[Temporary demo password]` |
-| **Patient** | `azharul506@gmail.com` | `[Temporary demo password]` |
-
-> No real account passwords or secrets are committed in this repository. Replace the placeholders with dedicated temporary demo passwords and verify that each account has the expected role and approval status before sharing with evaluators.
+| **Admin** | `shourikshommridho@gmail.com` | `Sadnan77` |
+| **Operator / Doctor** | `azharulh506@gmail.com` | `Sadnan77` |
+| **Patient** | `azharul506@gmail.com` | `Sadnan77` |
 
 ## Technology Stack
 
@@ -218,4 +216,3 @@ caresync-client/
 
 - Node.js and npm must be installed locally to run `lint`, `tsc`, and `build`; live deployment checks and production smoke tests should be completed after pushing changes to `origin/main`.
 - Configure `IMGBB_API_KEY` on the **backend server** (`caresync-server`) for profile picture uploads; do not place it in `caresync-client` environment variables.
-- Replace the demo credential placeholders in this README with verified evaluator accounts before submitting.
