@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CalendarCheck,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -16,9 +17,11 @@ import {
   Loader2,
   Mail,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Phone,
   Send,
+  ShieldAlert,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -112,12 +115,6 @@ const contactDetails: readonly ContactDetail[] = [
     href: "https://www.google.com/maps/search/?api=1&query=Uttara%20Sector%2012%2C%20Dhaka",
     external: true,
     ariaLabel: "View Uttara Sector 12, Dhaka on Google Maps (opens in a new tab)",
-  },
-  {
-    label: "Support Availability",
-    value: "[Configure support hours]",
-    note: "Operational hours and response SLA pending confirmation.",
-    icon: Clock,
   },
 ];
 
@@ -459,6 +456,80 @@ export default function ContactClient() {
                   </div>
                 </div>
               ))}
+
+              {/* Support Availability */}
+              <div className="card-surface rounded-2xl p-4 sm:col-span-2 sm:p-5 lg:col-span-1">
+                <div className="flex items-start gap-3.5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-primary">
+                    <Clock size={18} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-ink">
+                      Support Availability
+                    </p>
+
+                    <ul className="mt-2.5 space-y-2">
+                      <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-900">
+                          <CalendarDays
+                            size={14}
+                            className="shrink-0 text-emerald-700"
+                            aria-hidden="true"
+                          />
+                          Sunday – Thursday
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
+                          <span
+                            className="size-1.5 rounded-full bg-emerald-600"
+                            aria-hidden="true"
+                          />
+                          9:00 AM – 6:00 PM
+                        </span>
+                      </li>
+
+                      <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e3eaf6] bg-[#f8faff] px-3 py-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-ink">
+                          <CalendarDays
+                            size={14}
+                            className="shrink-0 text-slate-ink/70"
+                            aria-hidden="true"
+                          />
+                          Friday – Saturday
+                        </span>
+                        <span className="rounded-full border border-[#d6e2f5] bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-ink">
+                          Closed
+                        </span>
+                      </li>
+                    </ul>
+
+                    <div className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/60 px-3 py-2.5">
+                      <MessageCircle
+                        size={15}
+                        className="mt-0.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <p className="text-xs leading-relaxed text-navy">
+                        <span className="font-bold">Support Response Time:</span>{" "}
+                        <span className="font-extrabold text-primary">
+                          Within 24–48 business hours.
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="mt-2 flex items-start gap-2.5 rounded-xl border border-rose-200/80 bg-rose-50/70 px-3 py-2.5">
+                      <ShieldAlert
+                        size={15}
+                        className="mt-0.5 shrink-0 text-rose-700"
+                        aria-hidden="true"
+                      />
+                      <p className="text-xs leading-relaxed text-rose-900">
+                        <span className="font-bold">Emergency Medical Assistance:</span> Contact
+                        local emergency services.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -686,16 +757,20 @@ export default function ContactClient() {
                 <h2 id="location-heading" className="text-xl font-extrabold text-navy">
                   Office Location &amp; Map
                 </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-ink">
-                  No verified physical office address or map coordinates have been configured for
-                  CareSync yet. Once an official location is confirmed, an interactive map will be
-                  displayed here.
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Uttara%20Sector%2012%2C%20Dhaka"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open Uttara Sector 12, Dhaka in Google Maps (opens in a new tab)"
+                  className="mt-1 inline-block rounded-sm text-sm font-bold text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:text-blue-700 hover:decoration-blue-700 focus-visible:text-blue-700 focus-visible:decoration-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+                >
+                  Uttara Sector 12, Dhaka
+                </a>
+                <p className="mt-1 text-xs text-slate-ink/85">
+                  Opens the location in Google Maps in a new tab.
                 </p>
               </div>
             </div>
-            <span className="shrink-0 rounded-full border border-[#d6e2f5] bg-[#f8faff] px-4 py-1.5 text-xs font-bold text-slate-ink">
-              Location Pending
-            </span>
           </div>
         </section>
 
